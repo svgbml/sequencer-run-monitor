@@ -28,6 +28,12 @@ Installeren is niet nodig. Heb je nog geen eigen bestanden? Open dan het voorbee
 - Alleen runs vanaf de laatste arraywissel tellen, en lege wells op naam overslaan
 - Metingen opslaan als CSV en later samen met nieuwe runs weer openen
 
+## Internet en updates
+
+Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is. Met *Bijwerken* vervang je in Chrome en Edge het programmabestand zelf; andere browsers slaan de nieuwe versie op als download. Zoeken kan ook met de hand, en automatisch zoeken kan uit, bij *Uitleg*.
+
+Zodra je een bestand opent, blokkeert de browser elke verbinding tot je op *Leegmaken* klikt. Er gaat dus niets over je samples mee. Zonder internet werkt alles gewoon door.
+
 ## Hoe het oordeel tot stand komt
 
 Elke read wordt vergeleken met de andere capillairen in dezelfde run. Wat een hele run gemeen heeft (chemie, polymeer, injectie) valt daardoor weg.
@@ -56,12 +62,14 @@ De grens van 25 komt uit de handleiding van Applied Biosystems [1]: basecalling 
 
 ## Voor ontwikkelaars
 
-Er zijn geen dependencies. `monitor.js` leest de bestanden en rekent, `app.js` is de interface, `text.js` bevat de teksten en `example.js` het verzonnen voorbeeld.
+Er zijn geen dependencies. `monitor.js` leest de bestanden en rekent, `app.js` is de interface, `text.js` bevat de teksten en `example.js` het verzonnen voorbeeld. `kit.js` en `kit-text.js` (updater, taal, opslag) komen ongewijzigd uit [tool-starter](https://github.com/svgbml/tool-starter); verander ze daar.
 
 ```
 node --test       # tests, met zelfgemaakte bestanden en runs
 node build.js     # maakt dist/Sequencer-Run-Monitor.html
 ```
+
+Nieuwe versie uitbrengen: verhoog `version` in `tool.js` en start bij *Actions* de workflow *Release*. Die maakt de release en zet het programma op de branch `program`, waar de updater kijkt.
 
 ## Bronnen
 

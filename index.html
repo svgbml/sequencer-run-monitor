@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
 <title>Sequencer Run Monitor</title>
 <link rel="icon" href="data:,">
 <style>
@@ -79,6 +80,12 @@ td button { min-height:32px; padding:0 .6rem }
 details summary { cursor:pointer; font:600 1.15rem var(--din); min-height:44px; display:list-item; padding-top:.6rem }
 #tip { position:fixed; z-index:3; pointer-events:none; background:var(--ink); color:#fff; padding:.45rem .7rem; border-radius:4px; font-size:.9rem; line-height:1.4; white-space:pre-line; max-width:20rem }
 
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1.25rem; background:var(--amber-wash); border-bottom:1px solid var(--amber) }
+#update p { flex:1 1 18rem }
+.check { display:flex; align-items:center; gap:.6rem; min-height:44px; cursor:pointer }
+.check input { width:1.2rem; height:1.2rem; accent-color:var(--teal) }
+button:disabled { color:#5d7077; background:var(--mist); border-style:dashed; cursor:not-allowed }
+
 #start { padding:clamp(1.25rem,5vw,4rem); display:grid; gap:1.5rem; align-content:center; flex:1 }
 #start h2 { font-size:clamp(1.9rem,4.2vw,3.2rem); line-height:1.08; max-width:18ch }
 #start p { font-size:1.1rem }
@@ -114,9 +121,15 @@ a { color:var(--teal) }
     <button type="button" id="clear" data-t="clear"></button>
     <button type="button" id="help" data-t="help"></button>
     <button type="button" id="lang"></button>
+    <select id="theme" hidden></select><!-- kit.js wants one; this tool only has a light design -->
   </div>
 </aside>
 <main>
+  <div id="update" role="status" hidden>
+    <p id="updateText"></p>
+    <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+    <button type="button" id="updateLater" data-t="updateLater"></button>
+  </div>
   <section id="start">
     <h2 data-t="startTitle"></h2>
     <p data-t="startText"></p>
@@ -149,9 +162,19 @@ a { color:var(--teal) }
   <h2 id="aboutTitle" data-t="aboutTitle"></h2>
   <h3 data-t="aboutHowTitle"></h3><ul id="how"></ul>
   <h3 data-t="aboutLimitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
   <h3 data-t="aboutSourcesTitle"></h3><ul id="sources"></ul>
   <form method="dialog"><button class="act" data-t="close"></button></form>
 </dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
 <script src="monitor.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>

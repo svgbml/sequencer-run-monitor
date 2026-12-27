@@ -1,16 +1,10 @@
 'use strict';
-const $ = (id) => document.getElementById(id);
-// Storage can be blocked for local files; the program then works without remembering anything.
-const recall = (k) => { try { return localStorage.getItem('runmonitor.' + k); } catch { return null; } };
-const remember = (k, v) => { try { localStorage.setItem('runmonitor.' + k, v); } catch { /* not remembered */ } };
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const t = (key, vars = {}) => TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+// kit.js supplies $, el, t, lang, recall, remember, download, seal and start. Its Clear button loads the page again.
 const MODES = ['sn', 'signal', 'noise', 'q20'], CHARTS = [['signal', 'chartSignal'], ['noise', 'chartNoise'], ['q20', 'chartQ20']];
 const INK = '#13262c', DIM = '#4d626a', RULE = '#cbd6d8', TEAL = '#0b6170', AMBER = '#f2a93b', AMBER_INK = '#8a4b00', BAND = '#dde5e7', GREY = '#7d949b';
 const RAMP = [[214, 236, 238], [126, 188, 196], [43, 127, 141], [9, 62, 73]];
 const FONT = '13px "Segoe UI",system-ui,sans-serif', LEFT = 58, FLAGS = ['fail', 'falling', 'weak', 'noisy'];
 
-let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
 let reads = [], known = new Set(), problems = [], isExample = false;
 let machine = '', result = null, mode = 'sn', lane = 1, picked = null; // picked: run index of the selected read
 let status = () => '';
@@ -22,7 +16,8 @@ const day = (s) => { const [y, m, d] = s.slice(0, 10).split('-'); return lang ==
 // ---------- files ----------
 
 let queue = Promise.resolve(), round = 0; // one batch at a time; clearing starts a new round
-const add = (files) => { const list = [...files], mine = round; return (queue = queue.then(() => load(list, mine)).catch(console.error)); };
+const add = (files) => { const list = [...files], mine = round; if (list.length) seal(); // no connection while sample names are open
+  return (queue = queue.then(() => load(list, mine)).catch(console.error)); };
 async function load(files, mine) {
   if (mine !== round) return;
   files = files.filter((f) => /\.(ab1|abi|csv|fsa|hid)$/i.test(f.name));
@@ -92,15 +87,14 @@ async function dropped(data) {
   // opened from disk, so handles go first; Firefox and Safari only have entries.
   const plain = [...data.files], items = [...data.items].filter((i) => i.kind === 'file'), entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
   if (!entries.some((e) => e.isDirectory)) return plain.length && add(plain);
-  const handles = items[0].getAsFileSystemHandle ? items.map((i) => i.getAsFileSystemHandle()) : null;
-  return add((await (handles ? Promise.all(handles).then((all) => Promise.all(all.map(filesInHandle))) : Promise.all(entries.map(filesInEntry)))).flat());
+  const handles = items.map((i) => i.getAsFileSystemHandle?.());
+  const found = await Promise.all(handles).then((all) => Promise.all(all.map(filesInHandle))).catch(() => Promise.all(entries.map(filesInEntry)));
+  return add(found.flat());
 }
 
 function saveCsv() {
   const list = [...reads].sort((a, b) => a.machine.localeCompare(b.machine) || a.start.localeCompare(b.start) || a.lane - b.lane);
-  const a = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + Monitor.toCsv(list, lang === 'nl')])), download: 'run_monitor.csv' });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  download('run_monitor.csv', '\ufeff' + Monitor.toCsv(list, lang === 'nl'));
 }
 
 // ---------- verdict and tables ----------
@@ -119,13 +113,9 @@ const why = (c) => (c.state === 'fail' ? t(c.why.n === c.why.of ? 'whyFailRow' :
 const stateText = (c) => t(c.state === 'none' ? 'no' : c.state);
 
 function render() {
-  document.documentElement.lang = lang;
-  document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
   document.querySelectorAll('[data-ta]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.ta)));
-  $('lang').textContent = t('other');
-  $('lang').lang = lang === 'nl' ? 'en' : 'nl';
   $('status').textContent = status();
-  for (const [id, key] of [['how', 'how'], ['limits', 'limits']]) $(id).replaceChildren(...TEXT[lang][key].map((s) => el('li', { textContent: s })));
+  $('how').replaceChildren(...TEXT[lang].how.map((s) => el('li', { textContent: s })));
   $('sources').replaceChildren(...SOURCES.map(([name, href]) => el('li', {}, el('a', { href, textContent: name, target: '_blank', rel: 'noreferrer' }))));
   $('problems').hidden = !problems.length;
   $('problems').firstChild.textContent = t('problems', { n: problems.length });
@@ -363,12 +353,9 @@ $('from').onchange = () => { if (!isExample) remember('from.' + machine, $('from
 $('skip').onchange = () => { remember('skip', $('skip').value); update(); };
 $('limit').onchange = () => { if (!($('limit').value > 0)) $('limit').value = Monitor.LIMIT; remember('limit', $('limit').value); update(); };
 $('save').onclick = saveCsv;
-$('clear').onclick = () => { reset(); render(); };
 $('example').onclick = () => { reset(); reads = exampleReads(); isExample = true; chooseMachine(Monitor.machineKey(reads[0])); update(true); };
-$('help').onclick = () => $('about').showModal();
-$('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); render(); };
 addEventListener('resize', draw);
 addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) $('hint').hidden = false; });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('hint').hidden = true; });
 addEventListener('drop', (e) => { e.preventDefault(); $('hint').hidden = true; dropped(e.dataTransfer).catch(() => setStatus(() => t('noFolder'))); });
-render();
+start();
