@@ -1,0 +1,11 @@
+{
+  "build": "node build.js",
+  "page": "dist/Sequencer-Run-Monitor.html",
+  "shots": [
+    {
+      "name": "overview",
+      "alt": "Sequencer Run Monitor met het verzonnen voorbeeld: twee capillairen die opvallen en een overzicht per run",
+      "steps": [{ "click": "#example" }]
+    }
+  ]
+}
