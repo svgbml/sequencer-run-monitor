@@ -1,12 +1,12 @@
 'use strict';
-const TEXT = {
+globalThis.TEXT = {
   nl: {
-    other: 'English', side: 'Bestanden en instellingen', choose: 'Open .ab1-bestanden', folder: 'Open een map', release: 'Laat los om te openen',
+    app: 'Sequencer Run Monitor', side: 'Bestanden en instellingen', choose: 'Open .ab1-bestanden', folder: 'Open een map',
     startTitle: 'Welk capillair gaat achteruit?',
     startText: 'Dit programma leest signaal en ruis uit de .ab1-bestanden van je sequencer en zet ze per capillair op een rij, run na run. Sleep een map met meerdere runs van hetzelfde apparaat in dit venster.',
     example: 'Open het voorbeeld', privacy: 'Je bestanden blijven op je eigen computer.', exampleNote: 'Dit is een verzonnen voorbeeld. Open eigen bestanden om het te vervangen.',
     from: 'Tel runs vanaf', fromHint: 'Vul de datum van de laatste arraywissel in.', limit: 'Mislukt onder signaal/ruis', skip: 'Sla samples over met', skipHint: 'Lege wells tellen anders als mislukte reads. Scheid woorden met een komma.',
-    save: 'Metingen opslaan (CSV)', saveHint: 'Open dit bestand later samen met nieuwe runs. De oude .ab1-bestanden zijn dan niet meer nodig.', clear: 'Leegmaken', help: 'Uitleg',
+    save: 'Metingen opslaan (CSV)', saveHint: 'Open dit bestand later samen met nieuwe runs. De oude .ab1-bestanden zijn dan niet meer nodig.',
     busy: 'Bezig: {i} van {n}', done: '{n} reads geopend.', dup: '{n} dubbel en overgeslagen.', problems: '{n} bestanden niet gebruikt',
     notabif: 'geen .ab1-bestand', truncated: 'beschadigd of niet compleet', nobases: 'geen sequentiebestand (bijvoorbeeld .fsa)', nosignal: 'geen signaalwaarden opgeslagen', norun: 'geen capillairnummer of rundatum',
     notcsv: 'geen metingen van dit programma', badcsv: 'metingenbestand is beschadigd', unknown: 'niet te lezen', noFolder: 'De map openen lukte niet. Gebruik de knop "Open een map".', noFiles: 'Geen .ab1- of .csv-bestanden gevonden.',
@@ -26,7 +26,7 @@ const TEXT = {
     chartLabel: '{what} van capillair {n} per run. De tabel eronder bevat de getallen.', pick: 'Klik op een vakje om een read te bekijken.',
     tipRest: '{pct}% van de rest', readFailed: 'mislukt', base: 'Base', sample: 'Sample', well: 'Well', file: 'Bestand', run: 'Run', start: 'Start',
     table: 'Alle capillairen', readTable: 'Reads van capillair {n}', capHead: 'Capillair', verdict: 'Oordeel', reads: 'Reads', fails: 'Mislukt', rel: 'Signaal t.o.v. rest', median: 'De getallen zijn medianen.',
-    aboutTitle: 'Uitleg', close: 'Sluiten', aboutHowTitle: 'Zo komt het oordeel tot stand', aboutLimitsTitle: 'Waar je op moet letten', aboutSourcesTitle: 'Bronnen',
+    aboutTitle: 'Uitleg', aboutHowTitle: 'Zo komt het oordeel tot stand', aboutLimitsTitle: 'Waar je op moet letten', aboutSourcesTitle: 'Bronnen',
     how: ['Elke read wordt vergeleken met de andere capillairen in dezelfde run. Verschillen tussen runs vallen zo weg.',
       'Een read is mislukt als signaal/ruis onder de grens ligt en minder dan 100 basen Q20 halen.',
       'Mislukt vaak: minstens 3 mislukte reads bij de laatste 10, en meer dan toeval kan verklaren.',
@@ -39,12 +39,12 @@ const TEXT = {
       'Het CSV-bestand bevat sample- en bestandsnamen.'],
   },
   en: {
-    other: 'Nederlands', side: 'Files and settings', choose: 'Open .ab1 files', folder: 'Open a folder', release: 'Drop to open',
+    app: 'Sequencer Run Monitor', side: 'Files and settings', choose: 'Open .ab1 files', folder: 'Open a folder',
     startTitle: 'Which capillary is getting worse?',
     startText: 'This program reads signal and noise from the .ab1 files of your sequencer and lines them up per capillary, run after run. Drop a folder with several runs of the same instrument in this window.',
     example: 'Open the example', privacy: 'Your files stay on your own computer.', exampleNote: 'This is an invented example. Open your own files to replace it.',
     from: 'Count runs from', fromHint: 'Enter the date of the last array change.', limit: 'Failed below signal/noise', skip: 'Skip samples with', skipHint: 'Empty wells otherwise count as failed reads. Separate words with a comma.',
-    save: 'Save measurements (CSV)', saveHint: 'Open this file later together with new runs. The old .ab1 files are then no longer needed.', clear: 'Clear', help: 'Help',
+    save: 'Save measurements (CSV)', saveHint: 'Open this file later together with new runs. The old .ab1 files are then no longer needed.',
     busy: 'Working: {i} of {n}', done: '{n} reads open.', dup: '{n} duplicates skipped.', problems: '{n} files not used',
     notabif: 'not an .ab1 file', truncated: 'damaged or incomplete', nobases: 'not a sequencing file (for example .fsa)', nosignal: 'no signal values stored', norun: 'no capillary number or run date',
     notcsv: 'not measurements from this program', badcsv: 'measurements file is damaged', unknown: 'cannot be read', noFolder: 'Opening the folder failed. Use the "Open a folder" button.', noFiles: 'No .ab1 or .csv files found.',
@@ -64,7 +64,7 @@ const TEXT = {
     chartLabel: '{what} of capillary {n} per run. The table below has the numbers.', pick: 'Click a cell to see a read.',
     tipRest: '{pct}% of the rest', readFailed: 'failed', base: 'Base', sample: 'Sample', well: 'Well', file: 'File', run: 'Run', start: 'Start',
     table: 'All capillaries', readTable: 'Reads of capillary {n}', capHead: 'Capillary', verdict: 'Verdict', reads: 'Reads', fails: 'Failed', rel: 'Signal vs. the rest', median: 'The numbers are medians.',
-    aboutTitle: 'Help', close: 'Close', aboutHowTitle: 'How the verdict is made', aboutLimitsTitle: 'What to watch for', aboutSourcesTitle: 'Sources',
+    aboutTitle: 'Help', aboutHowTitle: 'How the verdict is made', aboutLimitsTitle: 'What to watch for', aboutSourcesTitle: 'Sources',
     how: ['Each read is compared with the other capillaries in the same run. That cancels differences between runs.',
       'A read failed if signal/noise is below the limit and fewer than 100 bases reach Q20.',
       'Fails often: at least 3 failed reads among the last 10, and more than chance can explain.',
@@ -77,7 +77,7 @@ const TEXT = {
       'The CSV file contains sample and file names.'],
   },
 };
-const SOURCES = [
+globalThis.SOURCES = [
   ['Applied Biosystems, DNA Sequencing by Capillary Electrophoresis Chemistry Guide (4305080), p. 194-209', 'https://genomics.nd.edu/assets/324286/troubleshootingdna_sequencing_by_capillary_electrophoresis_chemistry_guide_pn_4305080_.pdf'],
   ['Thermo Fisher, Troubleshooting Sanger sequencing data (MAN0014435)', 'https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0014435_Trbleshoot_Sanger_seq_data_UB.pdf'],
   ['Applied Biosystems, ABIF File Format Specification (2006)', 'https://kodomo.fbb.msu.ru/~lewis/terms/term3/pr6/ABIF_File_Format.pdf'],
