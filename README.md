@@ -6,6 +6,10 @@ Het rekent met gewone statistiek, zonder AI. Je bestanden blijven op je eigen co
 
 *English: shows signal and noise per capillary over time from Sanger `.ab1` files and points out capillaries that fail, weaken or get noisy. Runs offline in your browser; use the English button at the bottom left.*
 
+<!-- screenshots:start -->
+<img src="docs/screenshots/overview.png" alt="Sequencer Run Monitor met het verzonnen voorbeeld: twee capillairen die opvallen en een overzicht per run" width="1200">
+<!-- screenshots:end -->
+
 ## Gebruiken
 
 1. Download `Sequencer-Run-Monitor.html` bij [Releases](../../releases/latest), of maak het bestand zelf met `node build.js`.
