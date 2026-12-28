@@ -8,6 +8,8 @@ Het rekent met gewone statistiek, zonder AI. Je bestanden blijven op je eigen co
 
 <!-- screenshots:start -->
 <img src="docs/screenshots/overview.png" alt="Sequencer Run Monitor met het verzonnen voorbeeld: twee capillairen die opvallen en een overzicht per run" width="1200">
+
+<img src="docs/screenshots/report.png" alt="Maandrapport van het verzonnen voorbeeld, met de capillairen die opvallen en de cijfers naast die van de vorige maand" width="1200">
 <!-- screenshots:end -->
 
 ## Gebruiken
