@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/sequencer-run-monitor/program/; form-action 'none'; base-uri 'none'">
+<title>Sequencer Run Monitor</title>
+<link rel="icon" href="data:,">
+<style>
+/* Same frame as the Sanger Rebasecaller: petrol side, white work surface, amber = check this.
+   Teal carries the measured values, from light (low) to dark (high). */
+:root { --petrol:#103840; --petrol-2:#1b4d57; --mint:#8fd6c4; --amber:#f2a93b; --amber-ink:#8a4b00; --amber-wash:#fdeccb;
+  --ink:#13262c; --dim:#4d626a; --mist:#eef3f3; --rule:#cbd6d8; --teal:#0b6170; --din:Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",sans-serif; color-scheme:light }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:#fff; font:15px/1.5 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3 { font-family:var(--din); font-weight:600; margin:0; line-height:1.2 }
+h1 { font-size:1.45rem } h2 { font-size:1.5rem; overflow-wrap:anywhere } h3 { font-size:1.15rem }
+p { margin:0; max-width:75ch }
+button, .file, select, input[type=text], input[type=number], input[type=date] { font:inherit; min-height:44px; padding:.35rem .9rem; border:1px solid var(--rule); border-radius:4px; background:#fff; color:var(--ink) }
+button, .file, select { cursor:pointer }
+button:hover, select:hover { background:var(--mist); border-color:var(--teal) }
+.act { background:var(--teal); border-color:var(--teal); color:#fff }
+.act:hover { background:#084a56 }
+:focus-visible, .file:focus-within { outline:3px solid #c66a00; outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center }
+.dim { color:var(--dim) }
+
+#side { background:var(--petrol); color:#fff; padding:1.1rem 1rem; display:flex; flex-direction:column; gap:1rem; min-width:0 }
+#side :focus-visible, #side .file:focus-within { outline-color:var(--amber) }
+#side .file { background:var(--mint); border-color:var(--mint); color:var(--petrol); font-weight:600; display:flex; align-items:center; justify-content:center; position:relative }
+#side .file:hover { background:#b4e6d9 }
+#side .second { background:transparent; color:#fff; border-color:#5e858d; font-weight:400; margin-top:-.5rem }
+#side .second:hover { background:var(--petrol-2); border-color:var(--mint) }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+#side button { background:transparent; color:#fff; border-color:#5e858d }
+#side button:hover { background:var(--petrol-2); border-color:var(--mint) }
+#side label.set { display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem }
+#side .set input, #side select { width:100%; min-width:0 }
+#side small { color:#c3d7da; font-size:.86rem; line-height:1.4 }
+#settings, #keep { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem }
+#keep { gap:.4rem }
+#status { min-height:1.5em; color:#d9e7e9 }
+#problems summary { cursor:pointer; color:#ffc873; min-height:2rem }
+#problems ul { margin:0; padding-left:1.1rem; max-height:12rem; overflow:auto; overflow-wrap:anywhere; font-size:.86rem }
+
+main { min-width:0; display:flex; flex-direction:column }
+#work { padding:1.1rem 1.25rem 2.5rem; display:grid; grid-template-columns:minmax(0,1fr); gap:1.4rem }
+#note { background:var(--mist); padding:.6rem .9rem; border-radius:4px }
+#verdict { display:grid; gap:.5rem }
+#flags { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(21rem,100%),1fr)); gap:.6rem }
+#flags button { text-align:left; background:var(--amber-wash); border-color:var(--amber); padding:.6rem .9rem; display:grid; gap:.1rem; align-content:start }
+#flags button:hover { background:#fbe0ac }
+#flags button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--ink) }
+#flags b { font:600 1.1rem var(--din) }
+#whole { margin:0; padding-left:1.1rem }
+#mapHead { justify-content:space-between; margin-bottom:.6rem }
+#modes { display:inline-flex; flex-wrap:wrap }
+#modes button { border-radius:0; margin-left:-1px; padding-inline:.75rem }
+#modes button[aria-pressed=true] { background:var(--teal); border-color:var(--teal); color:#fff }
+.scroll { overflow-x:auto; overflow-y:hidden }
+canvas { display:block }
+#heat { cursor:pointer }
+.key { font-size:.9rem; color:var(--dim); gap:.3rem 1.2rem; margin:.4rem 0 }
+.key span { display:inline-flex; align-items:center; gap:.4rem }
+.key i { width:14px; height:14px; border-radius:2px; flex:none }
+#read { margin:.2rem 0 1rem; min-height:4.6rem }
+#read table { margin-top:.3rem }
+#charts h3 { margin:.9rem 0 .2rem }
+#charts h3:first-child { margin-top:0 }
+table { border-collapse:collapse; font-variant-numeric:tabular-nums }
+th, td { text-align:left; padding:.2rem 1.5rem .2rem 0; white-space:nowrap }
+.n { text-align:right }
+th { font-weight:600 }
+tbody tr { border-top:1px solid var(--rule) }
+tr.on { background:#dcebed }
+tr.flag td:nth-child(2) { color:var(--amber-ink); font-weight:600 }
+td button { min-height:32px; padding:0 .6rem }
+#top { justify-content:space-between }
+#report { display:grid; grid-template-columns:minmax(0,1fr); gap:1.4rem; max-width:62rem }
+#report section { display:grid; grid-template-columns:minmax(0,1fr); gap:.5rem }
+#report ul { margin:0; padding-left:1.1rem }
+#reportFlags td:nth-child(3) { white-space:normal; min-width:15rem }
+#reportBar { border-bottom:1px solid var(--rule); padding-bottom:1rem }
+details summary { cursor:pointer; font:600 1.15rem var(--din); min-height:44px; display:list-item; padding-top:.6rem }
+#tip { position:fixed; z-index:3; pointer-events:none; background:var(--ink); color:#fff; padding:.45rem .7rem; border-radius:4px; font-size:.9rem; line-height:1.4; white-space:pre-line; max-width:20rem }
+
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1.25rem; background:var(--amber-wash); border-bottom:1px solid var(--amber) }
+#update p { flex:1 1 18rem }
+.check { display:flex; align-items:center; gap:.6rem; min-height:44px; cursor:pointer }
+.check input { width:1.2rem; height:1.2rem; accent-color:var(--teal) }
+button:disabled { color:#5d7077; background:var(--mist); border-style:dashed; cursor:not-allowed }
+
+#start { padding:clamp(1.25rem,5vw,4rem); display:grid; gap:1.5rem; align-content:center; flex:1 }
+#start h2 { font-size:clamp(1.9rem,4.2vw,3.2rem); line-height:1.08; max-width:18ch }
+#start p { font-size:1.1rem }
+#hint { position:fixed; inset:0; z-index:4; display:grid; place-items:center; background:rgba(16,56,64,.92); color:#fff; font:600 2rem var(--din); pointer-events:none }
+dialog { border:0; border-radius:6px; padding:1.5rem; max-width:min(46rem,92vw); color:var(--ink) }
+dialog::backdrop { background:rgba(16,56,64,.7) }
+dialog h3 { margin:1rem 0 .3rem }
+dialog ul { margin:0 0 1rem; padding-left:1.2rem }
+a { color:var(--teal) }
+
+@media (min-width:900px) {
+  body { display:grid; grid-template-columns:19rem minmax(0,1fr); height:100dvh }
+  #side, main { height:100dvh; overflow:auto }
+}
+@media print {
+  @page { size:A4; margin:14mm }
+  * { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  body, main { display:block; height:auto; overflow:visible; font-size:12px }
+  #side, #update, #reportBar, #openReport, #tip, #hint { display:none !important }
+  #work { padding:0 }
+  .scroll { overflow:visible }
+  canvas { max-width:100%; height:auto !important }
+  #report section, tr { break-inside:avoid }
+  th, td { padding-right:.9rem; white-space:normal }
+}
+@media (max-width:899px) { #work { padding-inline:.75rem } #modes button { flex:1 1 auto } }
+</style>
+</head>
+<body>
+<aside id="side" data-ta="side">
+  <h1>Sequencer Run Monitor</h1>
+  <label class="file"><span data-t="choose"></span><input type="file" id="files" accept=".ab1,.abi,.csv" multiple></label>
+  <label class="file second"><span data-t="folder"></span><input type="file" id="folder" webkitdirectory></label>
+  <p id="status" role="status"></p>
+  <details id="problems" hidden><summary></summary><ul></ul></details>
+  <div id="settings">
+    <label class="set" id="pick"><span data-t="machine"></span><select id="machine"></select></label>
+    <label class="set"><span data-t="from"></span><input type="date" id="from"><small data-t="fromHint"></small></label>
+    <label class="set"><span data-t="skip"></span><input type="text" id="skip" autocomplete="off" spellcheck="false"><small data-t="skipHint"></small></label>
+    <label class="set"><span data-t="limit"></span><input type="number" id="limit" min="1" max="1000"></label>
+  </div>
+  <div id="keep"><button type="button" id="save" data-t="save"></button><small data-t="saveHint"></small></div>
+  <div class="row">
+    <button type="button" id="clear" data-t="clear"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+    <select id="theme" hidden></select><!-- kit.js wants one; this tool only has a light design -->
+  </div>
+</aside>
+<main>
+  <div id="update" role="status" hidden>
+    <p id="updateText"></p>
+    <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+    <button type="button" id="updateLater" data-t="updateLater"></button>
+  </div>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="work" hidden>
+    <p id="note" data-t="exampleNote"></p>
+    <header class="row" id="top"><div><h2 id="name"></h2><p id="overview" class="dim"></p></div><button type="button" id="openReport" class="act" data-t="openReport"></button></header>
+    <article id="report" hidden>
+      <div class="row" id="reportBar">
+        <label class="row"><span data-t="reportMonth"></span><select id="month"></select></label>
+        <button type="button" id="print" class="act" data-t="print"></button>
+        <button type="button" id="closeReport" data-t="closeReport"></button>
+      </div>
+      <section><h2 id="reportTitle"></h2><p id="reportPeriod" class="dim"></p></section>
+      <section><h3 id="reportVerdict"></h3><div class="scroll" id="reportFlags"></div><ul id="reportLines"></ul><p id="reportAdvice" class="dim" data-t="advice"></p></section>
+      <section><h3 data-t="reportTotalsTitle"></h3><div class="scroll" id="reportTotals"></div><p class="dim" data-t="reportMedians"></p></section>
+      <section><h3 data-t="reportMap"></h3><div class="scroll"><canvas id="reportHeat" role="img" data-ta="reportMapLabel"></canvas></div><div class="row key" id="reportKey"></div></section>
+      <section id="reportBadBox"><h3 data-t="reportBadTitle"></h3><ul id="reportBad"></ul></section>
+      <section id="reportHistoryBox"><h3 data-t="reportHistoryTitle"></h3><div class="scroll" id="reportHistory"></div></section>
+      <p id="reportBasis" class="dim"></p>
+    </article>
+    <section id="verdict"><h3 id="verdictTitle"></h3><div id="flags"></div><ul id="whole"></ul><p id="advice" class="dim" data-t="advice"></p></section>
+    <div id="plots">
+      <section>
+        <div class="row" id="mapHead"><h3 data-t="map"></h3><div id="modes" role="group" data-ta="show"></div></div>
+        <div class="scroll"><canvas id="heat" tabindex="0" role="img" data-ta="mapLabel"></canvas></div>
+        <div class="row key" id="mapKey"></div>
+        <div id="read" role="status"></div>
+      </section>
+      <section id="charts">
+        <h3 id="chartTitle"></h3>
+        <div class="row key" id="lineKey"></div>
+        <div id="chartList"></div>
+      </section>
+      <details><summary id="readTitle"></summary><div class="scroll" id="readRows"></div></details>
+      <details><summary data-t="table"></summary><p class="dim" data-t="median"></p><div class="scroll" id="capRows"></div></details>
+    </div>
+  </div>
+</main>
+<div id="tip" hidden></div>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="aboutTitle"></h2>
+  <h3 data-t="aboutHowTitle"></h3><ul id="how"></ul>
+  <h3 data-t="aboutLimitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <h3 data-t="aboutSourcesTitle"></h3><ul id="sources"></ul>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'sequencer-run-monitor',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.2.0',      // the release gets the same number, with a v in front
+  file: 'Sequencer-Run-Monitor.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+/* Signal and noise per capillary from Sanger .ab1 files, and the rules that point out a bad capillary.
+   No dependencies, no network. Loaded as a classic script so index.html also works from disk (file://).
+
+   Every read is compared with the other capillaries of the same run. That cancels what a whole run shares
+   (chemistry, polymer, injection), so what is left over many runs belongs to the capillary. */
+globalThis.Monitor = (() => {
+  'use strict';
+  const LIMIT = 25; // signal to noise; DNA Sequencing by CE Chemistry Guide (4305080): basecalling can work "as low as 25"
+  const READABLE = 100; // bases of Q20 or better: with this many a read did not fail, whatever its signal
+  const BASES = 'ACGT';
+  const FLAGS = ['fail', 'falling', 'weak', 'noisy']; // verdicts that need attention, worst first
+  const latin1 = (u8) => Array.from(u8, (c) => String.fromCharCode(c)).join('');
+  // The code is what the interface translates; the message is for developers.
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+
+  // ---------- ABIF file format (big-endian, 28-byte directory entries) ----------
+
+  function readAbif(u8) {
+    if (u8.length < 128 || latin1(u8.subarray(0, 4)) !== 'ABIF') throw fail('notabif', 'not an ABIF (.ab1) file');
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const count = dv.getInt32(18), dir = dv.getInt32(26);
+    if (count < 0 || dir < 0 || dir + 28 * count > u8.length) throw fail('truncated', 'file is truncated');
+    const tags = new Map();
+    for (let i = 0; i < count; i++) {
+      const at = dir + 28 * i, size = dv.getInt32(at + 16), where = size <= 4 ? at + 20 : dv.getInt32(at + 20);
+      if (size < 0 || where < 0 || where + size > u8.length) throw fail('truncated', 'file is truncated');
+      tags.set(latin1(u8.subarray(at, at + 4)) + dv.getInt32(at + 4), { type: dv.getInt16(at + 8), data: u8.subarray(where, where + size) });
+    }
+    return tags;
+  }
+
+  function value(tag) {
+    if (!tag || !tag.data.length) return null;
+    const { type, data } = tag, dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const all = (step, get) => Array.from({ length: Math.floor(data.length / step) }, (_, i) => get(i * step));
+    if (type === 4) return all(2, (i) => dv.getInt16(i));
+    if (type === 5) return all(4, (i) => dv.getInt32(i));
+    if (type === 7) return all(4, (i) => dv.getFloat32(i));
+    if (type === 18) return latin1(data.subarray(1, 1 + data[0])).trim();
+    if (type === 19 || type === 2) return latin1(data).replace(/\0[^]*$/, '').trim();
+    return data;
+  }
+
+  const two = (n) => String(n).padStart(2, '0');
+  function moment(date, time) { // "2026-03-09 14:05:00": sorts as text and has no time zone to go wrong
+    if (!date || date.data.length < 4 || !time || time.data.length < 3) return '';
+    const [h, l, m, d] = date.data, [hh, mm, ss] = time.data, y = h * 256 + l;
+    return y ? `${y}-${two(m)}-${two(d)} ${two(hh)}:${two(mm)}:${two(ss)}` : '';
+  }
+
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+
+  /** One read: which instrument, run and capillary, and the values the instrument's own software stored. */
+  function measure(u8, file) {
+    const tags = readAbif(u8), get = (k) => value(tags.get(k));
+    const level = get('S/N%1'), noise = get('NOIS1'), lane = get('LANE1')?.[0], order = get('FWO_1');
+    const start = moment(tags.get('RUND1'), tags.get('RUNT1'));
+    if (!level || level.length < 4 || !/^[ACGT]{4}$/.test(order || '')) throw fail(tags.has('S/N%1') || tags.has('PBAS2') || tags.has('PBAS1') ? 'nosignal' : 'nobases', 'no signal level (S/N%) in this file');
+    if (!(lane > 0) || !start) throw fail('norun', 'no capillary number or run date in this file');
+    const byBase = (a) => (a && a.length >= 4 ? [...BASES].map((b) => a[order.indexOf(b)]) : null);
+    const quals = tags.get('PCON2')?.data || tags.get('PCON1')?.data;
+    // Basecallers before KB store neither noise nor quality; their quality values are all zero.
+    const rated = quals?.length && (noise || quals.some((q) => q > 0));
+    return complete({
+      machine: get('MCHN1') || '?', model: get('HCFG3') || get('MODL1') || '', run: get('RunN1') || '', start, collected: moment(tags.get('RUND3'), tags.get('RUNT3')),
+      lane, lanes: get('NLNE1')?.[0] || 0, well: get('TUBE1') || '', sample: get('SMPL1') || '', file,
+      signals: byBase(level), noises: byBase(noise), q20: rated ? quals.reduce((n, q) => n + (q >= 20 && q < 100), 0) : null,
+    });
+  }
+
+  function complete(r) {
+    r.signal = mean(r.signals);
+    r.noise = r.noises && r.noises.every((v) => v > 0) ? mean(r.noises) : null;
+    r.sn = r.noise ? mean(r.signals.map((s, i) => s / r.noises[i])) : null;
+    return r;
+  }
+
+  const machineKey = (r) => r.machine.toLowerCase();
+  const readKey = (r) => [machineKey(r), r.start, r.run, r.collected, r.lane, r.well].join('|');
+
+  // ---------- statistics ----------
+
+  function median(a) {
+    if (!a.length) return null;
+    const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  /** Mann-Kendall test with the Theil-Sen slope: is there a steady trend, and how large is it from first to last? */
+  function trend(y) {
+    const n = y.length, slopes = [];
+    let s = 0;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { s += Math.sign(y[j] - y[i]); slopes.push((y[j] - y[i]) / (j - i)); }
+    const z = n > 2 ? (s - Math.sign(s)) / Math.sqrt((n * (n - 1) * (2 * n + 5)) / 18) : 0;
+    return { z, change: n > 1 ? median(slopes) * (n - 1) : 0 };
+  }
+  const STEADY = 3.7; // z, about 1 in 10,000 by chance in one direction, because up to 96 capillaries are tested at once
+  const steady = (y, sign) => { // at least 10 values, and at least doubled or halved (values are log2)
+    const last = y.slice(-30);
+    if (last.length < 10) return null;
+    const t = trend(last);
+    return t.z * sign >= STEADY && t.change * sign >= 1 ? { change: 2 ** t.change, n: last.length } : null;
+  };
+
+  /** Reads of one injection belong together. One run name can hold several injections on small instruments. */
+  function groupRuns(reads) {
+    const split = (list, key) => { const m = new Map(); for (const r of list) { const k = key(r); m.has(k) ? m.get(k).push(r) : m.set(k, [r]); } return [...m.values()]; };
+    const clash = (list) => new Set(list.map((r) => r.lane)).size < list.length;
+    const wellOrder = (r) => { const m = /^([A-P])0?(\d+)$/i.exec(r.well); return m ? two(m[2]) + m[1].toUpperCase() : r.well; };
+    const groups = split(reads, (r) => r.start + '|' + r.run).flatMap((g) => {
+      if (!clash(g)) return [g];
+      return split(g, (r) => r.collected).flatMap((h) => {
+        if (!clash(h)) return [h];
+        const seen = new Map(), rounds = [];
+        for (const r of [...h].sort((a, b) => wellOrder(a).localeCompare(wellOrder(b)))) {
+          const k = seen.get(r.lane) || 0;
+          seen.set(r.lane, k + 1);
+          (rounds[k] ||= []).push(r);
+        }
+        return rounds;
+      });
+    });
+    const time = (g) => g[0].start + '|' + g[0].collected;
+    return groups.sort((a, b) => time(a).localeCompare(time(b))).map((g) => ({ start: g[0].start, name: g[0].run, reads: new Map(g.map((r) => [r.lane, r])) }));
+  }
+
+  /** "blank, ntc" skips samples that have one of these as a separate word in their name. */
+  function skipper(words) {
+    const list = words.split(',').map((w) => w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean);
+    if (!list.length) return () => false;
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${list.join('|')})($|[^\\p{L}\\p{N}])`, 'iu');
+    return (r) => re.test(r.sample);
+  }
+
+  /** Chance of k or more hits in n tries. */
+  function tail(k, n, p) {
+    let sum = 0, c = 1; // c = n over i
+    for (let i = 0; i <= n; i++) { if (i >= k) sum += c * p ** i * (1 - p) ** (n - i); c = (c * (n - i)) / (i + 1); }
+    return sum;
+  }
+
+  /** All reads of one instrument in, runs in time order and a verdict per capillary out. */
+  function judge(all, { limit = LIMIT, from = '', skip = '' } = {}) {
+    const ignore = skipper(skip), dated = all.filter((r) => r.start.slice(0, 10) >= from), reads = dated.filter((r) => !ignore(r));
+    const runs = groupRuns(reads);
+    const count = reads.reduce((n, r) => Math.max(n, r.lane, r.lanes), 0);
+    const caps = Array.from({ length: count }, (_, i) => ({ lane: i + 1, points: [] }));
+    const some = (list, k) => median(list.map((r) => r[k]).filter((v) => v !== null));
+    const failed = (r) => (r.sn === null ? null : r.sn < limit && !(r.q20 >= READABLE));
+    const worked = (list) => list.filter((r) => !failed(r)), mostly = (list) => list.length - worked(list).length > list.length / 2;
+    runs.forEach((run, at) => {
+      const list = [...run.reads.values()];
+      run.mid = Object.fromEntries(['signal', 'noise', 'sn', 'q20'].map((k) => [k, some(list, k)]));
+      run.failed = list.length > 2 && mostly(list);
+      for (const r of list) {
+        const rest = list.filter((o) => o !== r), good = worked(rest), p = { at, read: r, failed: failed(r) };
+        // A run where the others failed too says nothing about this capillary.
+        if (rest.length >= 2 && !mostly(rest)) {
+          p.signal = Math.log2(Math.max(r.signal, 1) / Math.max(some(good, 'signal'), 1));
+          const noise = some(good, 'noise');
+          if (r.noise && noise) p.noise = Math.log2(r.noise / noise);
+        }
+        caps[r.lane - 1].points.push(p);
+      }
+    });
+
+    const useful = (c) => c.points.filter((p) => p.signal !== undefined);
+    const tally = caps.map((c) => { const rated = useful(c).filter((p) => p.failed !== null); return { n: rated.length, bad: rated.filter((p) => p.failed).length }; });
+    const total = tally.reduce((s, t) => ({ n: s.n + t.n, bad: s.bad + t.bad }), { n: 0, bad: 0 });
+    caps.forEach((c, i) => {
+      const used = useful(c), rated = used.filter((p) => p.failed !== null);
+      let streak = 0;
+      while (streak < rated.length && rated[rated.length - 1 - streak].failed) streak++;
+      // At least three failures among the last ten, and too many to be chance given how often the other capillaries fail.
+      const rate = Math.min(0.9, (total.bad - tally[i].bad + 1) / (total.n - tally[i].n + 2));
+      const last = rated.slice(-10), n = last.filter((p) => p.failed).length, rare = 0.01 / count;
+      const row = streak >= 3 && rate ** streak < rare, many = n >= 3 && tail(n, last.length, rate) < rare;
+      const often = (list, hit) => { const last = list.slice(-8), n = last.filter(hit).length; return last.length >= 5 && n >= 0.75 * last.length ? { n, of: last.length } : null; };
+      const sound = used.filter((p) => !p.failed), noisy = sound.filter((p) => p.noise !== undefined), fall = steady(sound.map((p) => p.signal), -1);
+      const weak = often(sound, (p) => p.signal < -1), loud = often(noisy, (p) => p.noise > Math.log2(1.5));
+      Object.assign(c, { n: c.points.length, used: used.length, fails: c.points.filter((p) => p.failed).length, streak,
+        rel: used.length ? 2 ** median(used.map((p) => p.signal)) : null },
+      Object.fromEntries(['signal', 'noise', 'sn', 'q20'].map((k) => [k, some(c.points.map((p) => p.read), k)])));
+      if (row || many) Object.assign(c, { state: 'fail', why: row ? { n: streak, of: streak } : { n, of: last.length } });
+      else if (fall) Object.assign(c, { state: 'falling', why: { pct: Math.round(100 * fall.change), n: fall.n } });
+      else if (weak) Object.assign(c, { state: 'weak', why: weak });
+      else if (loud) Object.assign(c, { state: 'noisy', why: loud });
+      else c.state = !c.n ? 'none' : used.length < 5 ? 'few' : 'ok';
+    });
+
+    // The instrument as a whole: medians of the runs that worked.
+    const whole = runs.filter((r) => !r.failed && r.reads.size > 2), logs = (k) => whole.map((r) => r.mid[k]).filter((v) => v > 0).map(Math.log2);
+    return { runs, caps, count, skipped: dated.length - reads.length, failedRuns: runs.filter((r) => r.failed).length,
+      falling: steady(logs('signal'), -1), rising: steady(logs('noise'), 1) };
+  }
+
+  // ---------- report per month ----------
+
+  const monthOf = (r) => r.start.slice(0, 7);
+
+  /** Totals per month, oldest first. `result` comes from judge(). Medians leave out failed reads. */
+  function months(result) {
+    const list = new Map(), all = result.caps.flatMap((c) => c.points);
+    for (const run of result.runs) {
+      const k = monthOf(run);
+      if (!list.has(k)) list.set(k, { month: k, runs: 0, failedRuns: 0, points: [] });
+      list.get(k).runs++;
+      if (run.failed) list.get(k).failedRuns++;
+    }
+    for (const p of all) list.get(monthOf(result.runs[p.at])).points.push(p);
+    return [...list.values()].map(({ points, ...m }) => {
+      const good = points.filter((p) => !p.failed), rated = points.filter((p) => p.failed !== null);
+      return { ...m, reads: points.length, failed: rated.length ? rated.filter((p) => p.failed).length : null,
+        ...Object.fromEntries(['sn', 'signal', 'noise', 'q20'].map((k) => [k, median(good.map((p) => p.read[k]).filter((v) => v !== null))])) };
+    });
+  }
+
+  /** One month, judged with everything known at its end and nothing later, next to the month with runs before it. */
+  function monthReport(all, month, options = {}) {
+    const upTo = (m) => judge(all.filter((r) => monthOf(r) <= m), options);
+    const now = upTo(month), list = months(now), at = list.findIndex((m) => m.month === month);
+    if (at < 0) return null;
+    const before = at ? upTo(list[at - 1].month) : null, first = now.runs.findIndex((r) => monthOf(r) === month);
+    const flagged = (j) => j.caps.filter((c) => FLAGS.includes(c.state)), was = (lane) => before?.caps[lane - 1]?.state;
+    const caps = now.caps.map((c) => ({ ...c, points: c.points.filter((p) => p.at >= first).map((p) => ({ ...p, at: p.at - first })) }));
+    return { month, total: list[at], previous: at ? list[at - 1] : null, history: list.slice(Math.max(0, at - 11), at + 1),
+      runs: now.runs.slice(first), caps, count: now.count, judged: now.caps.some((c) => c.state !== 'none' && c.state !== 'few'),
+      flagged: flagged({ caps }).sort((a, b) => FLAGS.indexOf(a.state) - FLAGS.indexOf(b.state) || a.lane - b.lane)
+        .map((c) => ({ ...c, isNew: before ? !FLAGS.includes(was(c.lane)) : null })),
+      gone: before ? flagged(before).map((c) => c.lane).filter((lane) => !FLAGS.includes(now.caps[lane - 1].state)) : [],
+      falling: now.falling, rising: now.rising };
+  }
+
+  // ---------- measurements as CSV, so old runs do not have to be opened again ----------
+
+  const TEXTS = ['machine', 'model', 'run', 'start', 'collected', 'well', 'sample', 'file'], NUMBERS = ['lane', 'lanes', 'q20'];
+  const HEAD = ['instrument', 'model', 'run', 'run_start', 'collection_start', 'well', 'sample', 'file', 'capillary', 'capillaries', 'bases_q20',
+    ...[...BASES].map((b) => 'signal_' + b), ...[...BASES].map((b) => 'noise_' + b), 'signal', 'noise', 'signal_to_noise'];
+
+  function toCsv(reads, dutch) { // Excel expects semicolons where the comma is the decimal sign
+    const text = (v) => `"${v.replace(/"/g, '""').replace(/^[=+\-@\t]/, "'$&")}"`; // a leading = would run as a formula in Excel
+    const num = (v) => { const s = v === null ? '' : String(Math.round(v * 1000) / 1000); return dutch ? s.replace('.', ',') : s; };
+    const row = (r) => [...TEXTS.map((k) => text(r[k])), ...NUMBERS.map((k) => num(r[k])), ...r.signals.map(num), ...(r.noises || [null, null, null, null]).map(num), num(r.signal), num(r.noise), num(r.sn)];
+    return [HEAD, ...reads.map(row)].map((r) => r.join(dutch ? ';' : ',')).join('\r\n') + '\r\n';
+  }
+
+  function fromCsv(text) {
+    text = text.replace(/^\ufeff/, '');
+    const sep = text.startsWith(HEAD[0] + ';') || text.startsWith(`"${HEAD[0]}";`) ? ';' : ',', rows = [[]];
+    const re = new RegExp(`("(?:[^"]|"")*"|[^${sep}"\\r\\n]*)(${sep}|\\r?\\n|$)`, 'y');
+    for (let m; re.lastIndex < text.length && (m = re.exec(text));) {
+      rows.at(-1).push(m[1].startsWith('"') ? m[1].slice(1, -1).replace(/""/g, '"') : m[1]);
+      if (m[2] !== sep) rows.push([]);
+    }
+    if (HEAD.some((h, i) => rows[0][i] !== h)) throw fail('notcsv', 'not a measurements file of this program');
+    const num = (s) => (s === '' ? null : Number(sep === ';' ? s.replace(',', '.') : s));
+    return rows.slice(1).filter((r) => r.length > 1).map((c) => {
+      const r = {};
+      TEXTS.forEach((k, i) => { r[k] = (c[i] || '').replace(/^'(?=[=+\-@\t])/, ''); });
+      NUMBERS.forEach((k, i) => { r[k] = num(c[8 + i] ?? ''); });
+      r.start = excelDate(r.start); r.collected = excelDate(r.collected);
+      r.signals = c.slice(11, 15).map(num);
+      r.noises = c.slice(15, 19).map(num);
+      if (r.noises.includes(null)) r.noises = null;
+      if (c.length < 19 || !Number.isInteger(r.lane) || r.lane < 1 || r.lane > 384 || !(r.lanes >= 0 && r.lanes <= 384) || !r.start || [...r.signals, ...(r.noises || []), r.q20 ?? 0].some((v) => !Number.isFinite(v))) throw fail('badcsv', 'damaged measurements file');
+      return complete(r);
+    });
+  }
+  /** Excel rewrites dates when it saves a CSV; day-month order is assumed, as in the Netherlands. */
+  function excelDate(s) {
+    if (/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(s) || !s) return s;
+    const m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4}) (\d{1,2}):(\d\d)(?::(\d\d))?$/.exec(s);
+    if (!m || m[2] > 12) throw fail('badcsv', 'unreadable date');
+    return `${m[3]}-${two(m[2])}-${two(m[1])} ${two(m[4])}:${m[5]}:${m[6] || '00'}`;
+  }
+
+  return { LIMIT, BASES, FLAGS, months, monthReport, readAbif, measure, complete, machineKey, readKey, median, trend, groupRuns, judge, toCsv, fromCsv };
+})();
+if (typeof module !== 'undefined') module.exports = globalThis.Monitor;
+</script>
+<script>
+/* An invented instrument with 8 capillaries and 40 runs. Capillary 6 gets blocked, capillary 3 slowly loses
+   signal, and run 22 fails as a whole. Every number here is made up. */
+globalThis.exampleReads = () => {
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const normal = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+  const reads = [], two = (n) => String(n).padStart(2, '0');
+  for (let run = 0; run < 40; run++) {
+    const day = new Date(Date.UTC(2026, 0, 5 + Math.floor(run / 2) * 3)), start = `${day.toISOString().slice(0, 10)} ${run % 2 ? '14' : '09'}:${two(10 + (run % 7) * 5)}:00`;
+    const level = 1500 * 2 ** (0.3 * normal() - run / 80);
+    for (let lane = 1; lane <= 8; lane++) {
+      const dead = run === 21 || (lane === 6 && run > 34) || random() < 0.02;
+      const signal = dead ? 30 + 10 * random() : level * 2 ** (0.45 * normal() - (lane === 3 ? run / 14 : 0));
+      const noise = (lane === 6 && run > 34 ? 11 : 7) * 2 ** (0.12 * normal());
+      const signals = [0.9, 0.8, 1.25, 1.05].map((f) => signal * f * 2 ** (0.1 * normal())), noises = [0.95, 0.9, 1.2, 0.95].map((f) => noise * f);
+      const number = run * 8 + lane;
+      reads.push(Monitor.complete({ machine: 'EXAMPLE-8', model: '', run: `Run_${run + 1}`, start, collected: '', lane, lanes: 8, well: 'ABCDEFGH'[lane - 1] + ((run % 12) + 1),
+        sample: `sample ${number}`, file: `example_${number}.ab1`, signals, noises, q20: dead ? Math.floor(20 * random()) : Math.round(640 + 60 * normal() - 25 * Math.max(0, Math.log2(300 / signal))) }));
+    }
+  }
+  return reads;
+};
+</script>
+<script>
+'use strict';
+globalThis.TEXT = {
+  nl: {
+    app: 'Sequencer Run Monitor', side: 'Bestanden en instellingen', choose: 'Open .ab1-bestanden', folder: 'Open een map',
+    startTitle: 'Welk capillair gaat achteruit?',
+    startText: 'Dit programma leest signaal en ruis uit de .ab1-bestanden van je sequencer en zet ze per capillair op een rij, run na run. Sleep een map met meerdere runs van hetzelfde apparaat in dit venster.',
+    example: 'Open het voorbeeld', privacy: 'Je bestanden blijven op je eigen computer.', exampleNote: 'Dit is een verzonnen voorbeeld. Open eigen bestanden om het te vervangen.',
+    from: 'Tel runs vanaf', fromHint: 'Vul de datum van de laatste arraywissel in.', limit: 'Mislukt onder signaal/ruis', skip: 'Sla samples over met', skipHint: 'Lege wells tellen anders als mislukte reads. Scheid woorden met een komma.',
+    save: 'Metingen opslaan (CSV)', saveHint: 'Open dit bestand later samen met nieuwe runs. De oude .ab1-bestanden zijn dan niet meer nodig.',
+    busy: 'Bezig: {i} van {n}', done: '{n} reads geopend.', dup: '{n} dubbel en overgeslagen.', problems: '{n} bestanden niet gebruikt',
+    notabif: 'geen .ab1-bestand', truncated: 'beschadigd of niet compleet', nobases: 'geen sequentiebestand (bijvoorbeeld .fsa)', nosignal: 'geen signaalwaarden opgeslagen', norun: 'geen capillairnummer of rundatum',
+    notcsv: 'geen metingen van dit programma', badcsv: 'metingenbestand is beschadigd', unknown: 'niet te lezen', noFolder: 'De map openen lukte niet. Gebruik de knop "Open een map".', noFiles: 'Geen .ab1- of .csv-bestanden gevonden.',
+    machine: 'Apparaat', overview: '{caps} capillairen, {runs} runs, {from} tot {to}', skipped: '{n} samples overgeslagen op naam', none: 'Geen reads over met deze instellingen.',
+    allFine: 'Geen capillair valt op.', tooFew: 'Nog te weinig runs voor een oordeel. Per capillair zijn 5 vergelijkbare reads nodig.', flagged1: '1 capillair valt op', flagged: '{n} capillairen vallen op',
+    cap: 'Capillair {n}',
+    fail: 'Mislukt vaak', falling: 'Signaal daalt', weak: 'Zwak signaal', noisy: 'Veel ruis', few: 'Te weinig reads', ok: 'Valt niet op', no: 'Geen reads',
+    whyFailRow: 'De laatste {n} reads mislukten, terwijl de rest van de run lukte.', whyFail: '{n} van de laatste {of} reads mislukten, terwijl de rest van de run lukte.',
+    whyFalling: 'Over {n} reads zakte het signaal tot {pct}% van het begin, vergeleken met de andere capillairen.', whyWeak: 'Bij {n} van de laatste {of} reads was het signaal minder dan de helft van de andere capillairen.',
+    whyNoisy: 'Bij {n} van de laatste {of} reads was de ruis meer dan 1,5 keer die van de andere capillairen.',
+    allFalling: 'Het signaal van het hele apparaat daalt: over {n} runs tot {pct}% van het begin.', allRising: 'De ruis van het hele apparaat stijgt: over {n} runs tot {pct}% van het begin.',
+    failedRuns1: 'In 1 run mislukten de meeste reads. Die run telt niet mee voor de capillairen.', failedRuns: 'In {n} runs mislukten de meeste reads. Die runs tellen niet mee voor de capillairen.',
+    advice: 'Laat een sequencing standard meelopen om een probleem met het capillair te onderscheiden van een slecht sample.',
+    map: 'Alle capillairen per run', show: 'Toon', sn: 'Signaal/ruis', signal: 'Signaal', noise: 'Ruis', q20: 'Basen met Q20+', mapLabel: 'Kaart met een rij per capillair en een kolom per run. Pijltjestoetsen kiezen een read.',
+    low: 'laag', high: 'hoog', keyFail: 'mislukte read', keyUnknown: 'waarde ontbreekt', keyRun: 'mislukte run', keyFlag: 'valt op',
+    lineOwn: 'capillair {n}', lineMid: 'mediaan van de run', lineBand: 'middelste helft van de run', chartSignal: 'Signaal (RFU)', chartNoise: 'Ruis (RFU)', chartQ20: 'Basen met Q20+',
+    chartLabel: '{what} van capillair {n} per run. De tabel eronder bevat de getallen.', pick: 'Klik op een vakje om een read te bekijken.',
+    tipRest: '{pct}% van de rest', readFailed: 'mislukt', base: 'Base', sample: 'Sample', well: 'Well', file: 'Bestand', run: 'Run', start: 'Start',
+    openReport: 'Maandrapport', reportMonth: 'Maand', print: 'Afdrukken of opslaan als PDF', closeReport: 'Terug naar het overzicht', reportFile: 'Maandrapport',
+    reportTitle: 'Maandrapport {month}', reportPeriod: 'Runs van {from} tot en met {to}.', reportOpen: 'Deze maand is nog niet voorbij.', reportNew: ', waarvan {n} nieuw deze maand', reportNew1: ', nieuw deze maand', reportNewAll: ', allemaal nieuw deze maand',
+    reportWhy: 'Reden', reportSince: 'Vorige maand', isNew: 'viel nog niet op', isKnown: 'viel al op', reportFails: 'Mislukt deze maand', reportOf: '{n} van {of}', reportGone: 'Valt niet meer op: capillair {list}.',
+    reportTotalsTitle: 'Cijfers van de maand', reportRuns: 'Runs', reportFailedRuns: 'Mislukte runs', reportFailedReads: 'Mislukte reads', reportChange: 'Verschil', reportMedians: 'Signaal/ruis, signaal, ruis en Q20-basen zijn medianen van de reads die lukten.',
+    reportMap: 'Signaal/ruis per capillair en run', reportMapLabel: 'Kaart van signaal/ruis in deze maand, met een rij per capillair en een kolom per run.', reportHistoryTitle: 'Verloop per maand', reportBadTitle: 'Mislukte runs',
+    reportBasis: 'Het oordeel telt alle runs tot en met het einde van deze maand. Een read is mislukt bij signaal/ruis onder {limit} en minder dan 100 basen met Q20.', reportFrom: 'Runs tellen vanaf {date}.', reportSkip: 'Samples met deze woorden in de naam zijn overgeslagen: {words}.', reportMade: 'Gemaakt met Sequencer Run Monitor {v}.',
+    table: 'Alle capillairen', readTable: 'Reads van capillair {n}', capHead: 'Capillair', verdict: 'Oordeel', reads: 'Reads', fails: 'Mislukt', rel: 'Signaal t.o.v. rest', median: 'De getallen zijn medianen.',
+    aboutTitle: 'Uitleg', aboutHowTitle: 'Zo komt het oordeel tot stand', aboutLimitsTitle: 'Waar je op moet letten', aboutSourcesTitle: 'Bronnen',
+    how: ['Elke read wordt vergeleken met de andere capillairen in dezelfde run. Verschillen tussen runs vallen zo weg.',
+      'Een read is mislukt als signaal/ruis onder de grens ligt en minder dan 100 basen Q20 halen.',
+      'Mislukt vaak: minstens 3 mislukte reads bij de laatste 10, en meer dan toeval kan verklaren.',
+      'Signaal daalt: over minstens 10 reads is een gestage daling te zien tot de helft of minder (Mann-Kendall-toets).',
+      'Zwak signaal: bij driekwart van de laatste 8 reads minder dan de helft van de andere capillairen.',
+      'Veel ruis: bij driekwart van de laatste 8 reads meer dan 1,5 keer de ruis van de andere capillairen.'],
+    limits: ['Een oordeel is een reden om te controleren, geen bewijs dat het capillair kapot is.', 'Wells die elke run hetzelfde slechte sample of niets bevatten, lijken op een slecht capillair.',
+      'Vergelijken kan pas met minstens 3 capillairen per run. Een apparaat met 1 capillair krijgt alleen grafieken.', 'Signaal en ruis komen uit de software van het apparaat. Ruis wordt alleen opgeslagen door de KB Basecaller.',
+      'Vergelijk geen runs met een verschillende basecaller of injectietijd: de waarden verschuiven dan.', 'De grenzen voor het oordeel zijn eigen keuzes, getest met gesimuleerde apparaten. Alleen de grens van 25 komt uit de handleiding.',
+      'Het CSV-bestand bevat sample- en bestandsnamen.'],
+  },
+  en: {
+    app: 'Sequencer Run Monitor', side: 'Files and settings', choose: 'Open .ab1 files', folder: 'Open a folder',
+    startTitle: 'Which capillary is getting worse?',
+    startText: 'This program reads signal and noise from the .ab1 files of your sequencer and lines them up per capillary, run after run. Drop a folder with several runs of the same instrument in this window.',
+    example: 'Open the example', privacy: 'Your files stay on your own computer.', exampleNote: 'This is an invented example. Open your own files to replace it.',
+    from: 'Count runs from', fromHint: 'Enter the date of the last array change.', limit: 'Failed below signal/noise', skip: 'Skip samples with', skipHint: 'Empty wells otherwise count as failed reads. Separate words with a comma.',
+    save: 'Save measurements (CSV)', saveHint: 'Open this file later together with new runs. The old .ab1 files are then no longer needed.',
+    busy: 'Working: {i} of {n}', done: '{n} reads open.', dup: '{n} duplicates skipped.', problems: '{n} files not used',
+    notabif: 'not an .ab1 file', truncated: 'damaged or incomplete', nobases: 'not a sequencing file (for example .fsa)', nosignal: 'no signal values stored', norun: 'no capillary number or run date',
+    notcsv: 'not measurements from this program', badcsv: 'measurements file is damaged', unknown: 'cannot be read', noFolder: 'Opening the folder failed. Use the "Open a folder" button.', noFiles: 'No .ab1 or .csv files found.',
+    machine: 'Instrument', overview: '{caps} capillaries, {runs} runs, {from} to {to}', skipped: '{n} samples skipped by name', none: 'No reads left with these settings.',
+    allFine: 'No capillary stands out.', tooFew: 'Not enough runs for a verdict yet. Each capillary needs 5 comparable reads.', flagged1: '1 capillary stands out', flagged: '{n} capillaries stand out',
+    cap: 'Capillary {n}',
+    fail: 'Fails often', falling: 'Signal falling', weak: 'Weak signal', noisy: 'High noise', few: 'Too few reads', ok: 'Nothing unusual', no: 'No reads',
+    whyFailRow: 'The last {n} reads failed while the rest of the run worked.', whyFail: '{n} of the last {of} reads failed while the rest of the run worked.',
+    whyFalling: 'Over {n} reads the signal dropped to {pct}% of where it started, compared with the other capillaries.', whyWeak: 'In {n} of the last {of} reads the signal was less than half that of the other capillaries.',
+    whyNoisy: 'In {n} of the last {of} reads the noise was more than 1.5 times that of the other capillaries.',
+    allFalling: 'The signal of the whole instrument is falling: over {n} runs to {pct}% of where it started.', allRising: 'The noise of the whole instrument is rising: over {n} runs to {pct}% of where it started.',
+    failedRuns1: 'In 1 run most reads failed. That run does not count for the capillaries.', failedRuns: 'In {n} runs most reads failed. Those runs do not count for the capillaries.',
+    advice: 'Include a sequencing standard to tell a capillary problem from a poor sample.',
+    map: 'All capillaries per run', show: 'Show', sn: 'Signal/noise', signal: 'Signal', noise: 'Noise', q20: 'Q20+ bases', mapLabel: 'Map with a row per capillary and a column per run. Arrow keys select a read.',
+    low: 'low', high: 'high', keyFail: 'failed read', keyUnknown: 'value missing', keyRun: 'failed run', keyFlag: 'stands out',
+    lineOwn: 'capillary {n}', lineMid: 'median of the run', lineBand: 'middle half of the run', chartSignal: 'Signal (RFU)', chartNoise: 'Noise (RFU)', chartQ20: 'Q20+ bases',
+    chartLabel: '{what} of capillary {n} per run. The table below has the numbers.', pick: 'Click a cell to see a read.',
+    tipRest: '{pct}% of the rest', readFailed: 'failed', base: 'Base', sample: 'Sample', well: 'Well', file: 'File', run: 'Run', start: 'Start',
+    openReport: 'Monthly report', reportMonth: 'Month', print: 'Print or save as PDF', closeReport: 'Back to the overview', reportFile: 'Monthly report',
+    reportTitle: 'Monthly report {month}', reportPeriod: 'Runs from {from} to {to}.', reportOpen: 'This month is not over yet.', reportNew: ', of which {n} new this month', reportNew1: ', new this month', reportNewAll: ', all new this month',
+    reportWhy: 'Reason', reportSince: 'Previous month', isNew: 'did not stand out', isKnown: 'stood out already', reportFails: 'Failed this month', reportOf: '{n} of {of}', reportGone: 'No longer stands out: capillary {list}.',
+    reportTotalsTitle: 'Figures of the month', reportRuns: 'Runs', reportFailedRuns: 'Failed runs', reportFailedReads: 'Failed reads', reportChange: 'Change', reportMedians: 'Signal/noise, signal, noise and Q20 bases are medians of the reads that worked.',
+    reportMap: 'Signal/noise per capillary and run', reportMapLabel: 'Map of signal/noise in this month, with a row per capillary and a column per run.', reportHistoryTitle: 'Month by month', reportBadTitle: 'Failed runs',
+    reportBasis: 'The verdict counts all runs up to the end of this month. A read failed if signal/noise is below {limit} and fewer than 100 bases reach Q20.', reportFrom: 'Runs count from {date}.', reportSkip: 'Samples with these words in the name were skipped: {words}.', reportMade: 'Made with Sequencer Run Monitor {v}.',
+    table: 'All capillaries', readTable: 'Reads of capillary {n}', capHead: 'Capillary', verdict: 'Verdict', reads: 'Reads', fails: 'Failed', rel: 'Signal vs. the rest', median: 'The numbers are medians.',
+    aboutTitle: 'Help', aboutHowTitle: 'How the verdict is made', aboutLimitsTitle: 'What to watch for', aboutSourcesTitle: 'Sources',
+    how: ['Each read is compared with the other capillaries in the same run. That cancels differences between runs.',
+      'A read failed if signal/noise is below the limit and fewer than 100 bases reach Q20.',
+      'Fails often: at least 3 failed reads among the last 10, and more than chance can explain.',
+      'Signal falling: a steady drop to half or less over at least 10 reads (Mann-Kendall test).',
+      'Weak signal: less than half that of the other capillaries in three quarters of the last 8 reads.',
+      'High noise: more than 1.5 times that of the other capillaries in three quarters of the last 8 reads.'],
+    limits: ['A verdict is a reason to check, not proof that the capillary is broken.', 'Wells that hold the same poor sample or nothing in every run look like a bad capillary.',
+      'Comparing needs at least 3 capillaries per run. An instrument with 1 capillary only gets charts.', 'Signal and noise come from the instrument software. Only the KB Basecaller stores noise.',
+      'Do not compare runs with a different basecaller or injection time: the values shift.', 'The limits for the verdicts are choices made for this program, tested on simulated instruments. Only the limit of 25 comes from the manual.',
+      'The CSV file contains sample and file names.'],
+  },
+};
+globalThis.SOURCES = [
+  ['Applied Biosystems, DNA Sequencing by Capillary Electrophoresis Chemistry Guide (4305080), p. 194-209', 'https://genomics.nd.edu/assets/324286/troubleshootingdna_sequencing_by_capillary_electrophoresis_chemistry_guide_pn_4305080_.pdf'],
+  ['Thermo Fisher, Troubleshooting Sanger sequencing data (MAN0014435)', 'https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0014435_Trbleshoot_Sanger_seq_data_UB.pdf'],
+  ['Applied Biosystems, ABIF File Format Specification (2006)', 'https://kodomo.fbb.msu.ru/~lewis/terms/term3/pr6/ABIF_File_Format.pdf'],
+  ['Bio::Trace::ABIF', 'https://metacpan.org/pod/Bio::Trace::ABIF'],
+];
+</script>
+<script>
+'use strict';
+// kit.js supplies $, el, t, lang, recall, remember, download, seal and start. Its Clear button loads the page again.
+const MODES = ['sn', 'signal', 'noise', 'q20'], CHARTS = [['signal', 'chartSignal'], ['noise', 'chartNoise'], ['q20', 'chartQ20']];
+const INK = '#13262c', DIM = '#4d626a', RULE = '#cbd6d8', TEAL = '#0b6170', AMBER = '#f2a93b', AMBER_INK = '#8a4b00', BAND = '#dde5e7', GREY = '#7d949b';
+const RAMP = [[214, 236, 238], [126, 188, 196], [43, 127, 141], [9, 62, 73]];
+const FONT = '13px "Segoe UI",system-ui,sans-serif', LEFT = 58, { FLAGS } = Monitor;
+
+let reads = [], known = new Set(), problems = [], isExample = false;
+let machine = '', result = null, mode = 'sn', lane = 1, picked = null; // picked: run index of the selected read
+let month = ''; // the month of the report on the screen, as '2026-03'; empty when the map is shown
+let status = () => '';
+const setStatus = (f) => { status = f; $('status').textContent = f(); };
+const number = (v, digits = 0) => (v === null || v === undefined ? '–' : v.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+const shown = (k, v) => number(v, k === 'noise' ? 1 : 0);
+const day = (s) => { const [y, m, d] = s.slice(0, 10).split('-'); return lang === 'nl' ? `${+d}-${+m}-${y}` : `${y}-${m}-${d}`; };
+
+// ---------- files ----------
+
+let queue = Promise.resolve(), round = 0; // one batch at a time; clearing starts a new round
+const add = (files) => { const list = [...files], mine = round; if (list.length) seal(); // no connection while sample names are open
+  return (queue = queue.then(() => load(list, mine)).catch(console.error)); };
+async function load(files, mine) {
+  if (mine !== round) return;
+  files = files.filter((f) => /\.(ab1|abi|csv|fsa|hid)$/i.test(f.name));
+  if (!files.length) return setStatus(() => t('noFiles'));
+  if (isExample) reset();
+  mine = round;
+  let twice = 0, painted = 0;
+  problems = [];
+  for (const [i, f] of files.entries()) {
+    if (performance.now() - painted > 100) { // let the page repaint now and then
+      setStatus(() => t('busy', { i: i + 1, n: files.length }));
+      await new Promise((r) => setTimeout(r));
+      painted = performance.now();
+    }
+    try {
+      const found = /\.csv$/i.test(f.name) ? Monitor.fromCsv(await f.text()) : [Monitor.measure(new Uint8Array(await f.arrayBuffer()), f.name)];
+      if (mine !== round) return;
+      for (const r of found) {
+        const key = Monitor.readKey(r);
+        if (known.has(key)) { twice++; continue; }
+        known.add(key);
+        reads.push(r);
+      }
+    } catch (e) {
+      if (mine !== round) return;
+      if (!e.code) console.error(e);
+      problems.push([f.name, e.code in TEXT.en ? e.code : 'unknown']);
+    }
+  }
+  setStatus(() => t('done', { n: number(reads.length) }) + (twice ? ' ' + t('dup', { n: twice }) : ''));
+  if (!machines().has(machine)) chooseMachine([...machines()].sort((a, b) => b[1].n - a[1].n)[0]?.[0] || '');
+  update(true);
+}
+function reset() {
+  round++;
+  reads = []; known = new Set(); problems = []; isExample = false; machine = ''; result = null; picked = null; month = '';
+  setStatus(() => '');
+}
+function machines() {
+  const m = new Map();
+  for (const r of reads) { const k = Monitor.machineKey(r), e = m.get(k) || { name: r.machine, model: r.model, n: 0 }; e.n++; m.set(k, e); }
+  return m;
+}
+function chooseMachine(key) {
+  machine = key;
+  $('from').value = (!isExample && recall('from.' + key)) || '';
+  picked = null;
+}
+
+async function filesInHandle(h) {
+  if (h.kind === 'file') return [await h.getFile()];
+  const all = [];
+  for await (const child of h.values()) all.push(...await filesInHandle(child));
+  return all;
+}
+async function filesInEntry(e) {
+  if (e.isFile) return [await new Promise((ok, no) => e.file(ok, no))];
+  const reader = e.createReader(), all = [];
+  for (;;) {
+    const part = await new Promise((ok, no) => reader.readEntries(ok, no)); // gives at most 100 at a time
+    if (!part.length) return all;
+    for (const child of part) all.push(...await filesInEntry(child));
+  }
+}
+async function dropped(data) {
+  // Read everything now: the drop is empty after the first await. Chrome and Edge refuse entries on a page
+  // opened from disk, so handles go first; Firefox and Safari only have entries.
+  const plain = [...data.files], items = [...data.items].filter((i) => i.kind === 'file'), entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.some((e) => e.isDirectory)) return plain.length && add(plain);
+  const handles = items.map((i) => i.getAsFileSystemHandle?.());
+  const found = await Promise.all(handles).then((all) => Promise.all(all.map(filesInHandle))).catch(() => Promise.all(entries.map(filesInEntry)));
+  return add(found.flat());
+}
+
+function saveCsv() {
+  const list = [...reads].sort((a, b) => a.machine.localeCompare(b.machine) || a.start.localeCompare(b.start) || a.lane - b.lane);
+  download('run_monitor.csv', '\ufeff' + Monitor.toCsv(list, lang === 'nl'));
+}
+
+// ---------- verdict and tables ----------
+
+const ownReads = () => reads.filter((r) => Monitor.machineKey(r) === machine);
+const options = () => ({ limit: Number($('limit').value) > 0 ? Number($('limit').value) : Monitor.LIMIT, from: $('from').value, skip: $('skip').value });
+function update(jump = false) {
+  result = reads.length ? Monitor.judge(ownReads(), options()) : null;
+  if (result) {
+    const worst = result.caps.filter((c) => FLAGS.includes(c.state)).sort((a, b) => FLAGS.indexOf(a.state) - FLAGS.indexOf(b.state))[0];
+    if (jump || !result.caps[lane - 1]?.n) { lane = (worst || result.caps.find((c) => c.n))?.lane || 1; picked = null; }
+    if (picked !== null && !result.runs[picked]?.reads.has(lane)) picked = null;
+  }
+  render();
+}
+const why = (c) => (c.state === 'fail' ? t(c.why.n === c.why.of ? 'whyFailRow' : 'whyFail', c.why) : t({ falling: 'whyFalling', weak: 'whyWeak', noisy: 'whyNoisy' }[c.state], c.why));
+const wholeTrend = (j) => [['falling', 'allFalling'], ['rising', 'allRising']].filter(([k]) => j[k]).map(([k, text]) => t(text, { n: j[k].n, pct: Math.round(100 * j[k].change) }));
+const stateText = (c) => t(c.state === 'none' ? 'no' : c.state);
+
+function render() {
+  document.querySelectorAll('[data-ta]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.ta)));
+  $('status').textContent = status();
+  $('how').replaceChildren(...TEXT[lang].how.map((s) => el('li', { textContent: s })));
+  $('sources').replaceChildren(...SOURCES.map(([name, href]) => el('li', {}, el('a', { href, textContent: name, target: '_blank', rel: 'noreferrer' }))));
+  $('problems').hidden = !problems.length;
+  $('problems').firstChild.textContent = t('problems', { n: problems.length });
+  $('problems').lastChild.replaceChildren(...problems.slice(0, 200).map(([name, code]) => el('li', { textContent: `${name}: ${t(code)}` })));
+  const some = reads.length > 0;
+  $('start').hidden = some; $('work').hidden = $('settings').hidden = $('keep').hidden = $('clear').hidden = !some;
+  if (!some) return;
+
+  const all = machines(), info = all.get(machine);
+  $('pick').hidden = all.size < 2;
+  $('machine').replaceChildren(...[...all].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, m]) => el('option', { value: k, textContent: `${m.name} (${m.n})`, selected: k === machine })));
+  $('note').hidden = !isExample;
+  $('keep').hidden = isExample;
+  $('name').textContent = info.name + (info.model && !info.name.includes(info.model) ? ` (${info.model})` : '');
+  const { runs, caps } = result, empty = !runs.length;
+  $('verdict').hidden = $('plots').hidden = empty || !!month;
+  $('overview').hidden = !!month && !empty;
+  $('report').hidden = empty || !month;
+  $('openReport').hidden = empty || !!month;
+  $('overview').textContent = (empty ? t('none') : t('overview', { caps: result.count, runs: runs.length, from: day(runs[0].start), to: day(runs.at(-1).start) }) + '.') + (result.skipped ? ` ${t('skipped', { n: result.skipped })}.` : '');
+  if (empty) return;
+  if (month) return renderReport();
+
+  const flagged = caps.filter((c) => FLAGS.includes(c.state));
+  $('verdictTitle').textContent = flagged.length === 1 ? t('flagged1') : flagged.length ? t('flagged', { n: flagged.length }) : t(caps.some((c) => c.state === 'ok') ? 'allFine' : 'tooFew');
+  $('flags').replaceChildren(...flagged.map((c) => {
+    const b = el('button', { type: 'button', onclick: () => choose(c.lane, null) }, el('b', { textContent: `${t('cap', { n: c.lane })}: ${stateText(c).toLowerCase()}` }), el('span', { textContent: why(c) }));
+    b.dataset.lane = c.lane;
+    return b;
+  }));
+  $('advice').hidden = !flagged.length;
+  const lines = wholeTrend(result);
+  if (result.failedRuns) lines.push(result.failedRuns === 1 ? t('failedRuns1') : t('failedRuns', { n: result.failedRuns }));
+  $('whole').replaceChildren(...lines.map((s) => el('li', { textContent: s })));
+  $('whole').hidden = !lines.length;
+
+  $('modes').replaceChildren(...MODES.map((m) => { const b = el('button', { type: 'button', textContent: t(m), onclick: () => { mode = m; render(); } }); b.setAttribute('aria-pressed', m === mode); return b; }));
+  $('mapKey').replaceChildren(...mapKey());
+  const table = $('capRows');
+  table.replaceChildren(grid([t('capHead'), t('verdict'), t('reads'), t('fails'), t('rel'), t('sn'), t('signal'), t('noise'), t('q20')], caps.filter((c) => c.n).map((c) => {
+    const tr = [el('button', { type: 'button', textContent: c.lane, onclick: () => choose(c.lane, null) }), stateText(c), c.n, c.fails, c.rel === null ? '–' : `${number(100 * c.rel)}%`, ...MODES.map((k) => shown(k, c[k]))];
+    tr.flag = FLAGS.includes(c.state); tr.lane = c.lane;
+    return tr;
+  }), 2));
+  renderChosen();
+}
+
+const swatch = (style, text) => el('span', {}, el('i', { style }), text);
+const mapKey = () => [el('span', {}, t('low'), el('i', { style: `width:90px;height:12px;background:linear-gradient(90deg,${RAMP.map((c) => `rgb(${c})`)})` }), t('high')),
+  swatch(`background:${AMBER}`, t('keyFail')), swatch(`background:repeating-linear-gradient(135deg,#fff 0 3px,${GREY} 3px 4px);border:1px solid ${GREY}`, t('keyUnknown')),
+  el('span', {}, el('b', { textContent: '▼', style: `color:${AMBER_INK}` }), t('keyRun')), el('span', {}, el('b', { textContent: '▶', style: `color:${AMBER_INK}` }), t('keyFlag'))];
+
+/** Table with numbers right-aligned from column `from` on. */
+function grid(head, rows, from) {
+  const cell = (tag) => (v, i) => { const e = el(tag, { className: i >= from ? 'n' : '' }); e.append(v); return e; };
+  return el('table', {}, el('thead', {}, el('tr', {}, ...head.map(cell('th')))), el('tbody', {}, ...rows.map((r) => { const tr = el('tr', { className: r.flag ? 'flag' : '' }, ...[...r].map(cell('td'))); if (r.lane) tr.dataset.lane = r.lane; return tr; })));
+}
+
+function choose(l, at) { lane = l; picked = at; renderChosen(); }
+/** What depends on the chosen capillary and read. */
+function renderChosen() {
+  const { caps, runs } = result, cap = caps[lane - 1];
+  document.querySelectorAll('#flags button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.lane === lane));
+  document.querySelectorAll('#capRows tr[data-lane]').forEach((r) => r.classList.toggle('on', +r.dataset.lane === lane));
+  $('chartTitle').textContent = `${t('cap', { n: lane })}: ${stateText(cap).toLowerCase()}`;
+  $('lineKey').replaceChildren(el('span', {}, el('i', { style: `height:3px;width:20px;background:${TEAL}` }), t('lineOwn', { n: lane })), el('span', {}, el('i', { style: `height:2px;width:20px;background:${GREY}` }), t('lineMid')),
+    el('span', {}, el('i', { style: `background:${BAND}` }), t('lineBand')), el('span', {}, el('i', { style: `background:${AMBER};border-radius:50%;width:10px;height:10px` }), t('keyFail')));
+  if ($('chartList').children.length !== CHARTS.length) {
+    $('chartList').replaceChildren(...CHARTS.map(([k]) => { const c = el('canvas', { id: 'chart-' + k }); c.setAttribute('role', 'img'); listen(c); return el('div', {}, el('h3'), el('div', { className: 'scroll' }, c)); }));
+    link();
+  }
+  CHARTS.forEach(([k, title], i) => { const box = $('chartList').children[i]; box.firstChild.textContent = t(title); box.querySelector('canvas').setAttribute('aria-label', t('chartLabel', { what: t(title), n: lane })); });
+  $('readTitle').textContent = t('readTable', { n: lane });
+  $('readRows').replaceChildren(grid([t('start'), t('run'), t('well'), t('sample'), t('sn'), t('signal'), t('noise'), t('q20'), ''], [...cap.points].reverse().map((p) => {
+    const r = p.read;
+    return [`${day(r.start)} ${r.start.slice(11, 16)}`, r.run, r.well, r.sample, ...MODES.map((k) => shown(k, r[k])), p.failed ? t('readFailed') : ''];
+  }), 4));
+  const p = picked === null ? null : point(lane, picked);
+  if (!p) $('read').replaceChildren(el('p', { className: 'dim', textContent: t('pick') }));
+  else {
+    const r = p.read;
+    $('read').replaceChildren(el('p', { textContent: describe(p).replace(/\n/g, '. ') + `. ${t('file')}: ${r.file}` }),
+      grid([t('base'), ...Monitor.BASES], [[t('signal'), ...r.signals.map((v) => number(v))], [t('noise'), ...(r.noises || [null, null, null, null]).map((v) => number(v, 1))]], 1));
+  }
+  draw();
+}
+const point = (l, at) => result.caps[l - 1]?.points.find((p) => p.at === at) || null;
+function describe(p) {
+  const r = p.read, rel = p.signal === undefined ? '' : ` (${t('tipRest', { pct: number(100 * 2 ** p.signal) })})`;
+  return [`${t('cap', { n: r.lane })}, ${day(r.start)} ${r.start.slice(11, 16)}${p.failed ? `, ${t('readFailed')}` : ''}`, [r.well && `${t('well')} ${r.well}`, r.sample].filter(Boolean).join(', '),
+    `${t('signal')} ${shown('signal', r.signal)}${rel}`, `${t('noise')} ${shown('noise', r.noise)}`, `${t('sn')} ${shown('sn', r.sn)}`, `${t('q20')} ${shown('q20', r.q20)}`].filter(Boolean).join('\n');
+}
+
+// ---------- drawing: every canvas has the same columns, one per run ----------
+
+let step = 20;
+function surface(cv, h, n = result.runs.length, sharp = 1) {
+  const room = Math.max(240, cv.parentElement.clientWidth) - LEFT - 14;
+  step = Math.min(34, Math.max(7, room / n));
+  const w = Math.ceil(LEFT + n * step + 14), dpr = Math.min(Math.max(devicePixelRatio || 1, sharp), 16000 / w);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.font = FONT; ctx.textBaseline = 'middle';
+  return { ctx, w };
+}
+const TOP = 16;
+const rowHeight = (count = result.count) => Math.min(26, Math.max(6, Math.floor(420 / count)));
+const shade = (f) => { const x = Math.min(1, Math.max(0, f)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)); return `rgb(${RAMP[i].map((v, c) => Math.round(v + (RAMP[i + 1][c] - v) * (x - i)))})`; };
+
+function draw() {
+  if (!result?.runs.length) return;
+  if (month) return drawReport();
+  drawHeat($('heat'), result, mode);
+  drawChoice();
+  for (const [k] of CHARTS) drawChart($('chart-' + k), k);
+}
+
+function dates(ctx, y, runs = result.runs) { // the date of a run, wherever there is room for it
+  ctx.fillStyle = DIM; ctx.textAlign = 'left';
+  let free = 0, last = '';
+  runs.forEach((run, i) => {
+    const x = LEFT + i * step, s = day(run.start), w = ctx.measureText(s).width;
+    if (s === last || x < free || (x + w > LEFT + runs.length * step + 14 && i)) return;
+    ctx.fillRect(x + step / 2 - 0.5, y - 12, 1, 4);
+    ctx.fillText(s, x, y);
+    free = x + w + 14; last = s;
+  });
+}
+
+function drawHeat(cv, { runs, caps, count }, mode, sharp) {
+  const rh = rowHeight(count), bottom = TOP + count * rh, { ctx } = surface(cv, bottom + 26, runs.length, sharp);
+  const values = caps.flatMap((c) => c.points.filter((p) => !p.failed && p.read[mode] > 0).map((p) => Math.log(p.read[mode]))).sort((a, b) => a - b);
+  const lo = values[Math.floor(values.length * 0.02)] ?? 0, hi = Math.max(values[Math.floor(values.length * 0.98)] ?? 1, lo + 0.7); // small differences stay small
+  const gap = rh > 10 ? 2 : 1, every = rh >= 14 ? 1 : count > 48 ? 8 : 4;
+  caps.forEach((c, i) => {
+    const y = TOP + i * rh, flag = FLAGS.includes(c.state);
+    ctx.textAlign = 'right';
+    if (flag) { ctx.fillStyle = AMBER_INK; ctx.beginPath(); const m = y + rh / 2, s = Math.min(5, rh / 2); ctx.moveTo(8, m - s); ctx.lineTo(8 + 1.6 * s, m); ctx.lineTo(8, m + s); ctx.fill(); }
+    const near = caps.some((o) => o !== c && FLAGS.includes(o.state) && Math.abs(o.lane - c.lane) * rh < 14);
+    if (flag || every === 1 || (!near && (c.lane === 1 || c.lane % every === 0))) { ctx.fillStyle = flag ? AMBER_INK : DIM; ctx.font = flag ? '600 ' + FONT : FONT; ctx.fillText(c.lane, LEFT - 10, y + rh / 2 + 0.5); ctx.font = FONT; }
+    for (const p of c.points) {
+      const x = LEFT + p.at * step, w = step - (step > 10 ? 2 : 1), h = rh - gap, v = p.read[mode];
+      ctx.fillStyle = p.failed ? AMBER : v === null ? '#fff' : v <= 0 ? shade(0) : shade((Math.log(v) - lo) / (hi - lo));
+      ctx.fillRect(x, y, w, h);
+      if (v === null && !p.failed) { ctx.strokeStyle = GREY; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w, y); ctx.stroke(); }
+    }
+  });
+  runs.forEach((run, i) => { if (!run.failed) return; const x = LEFT + i * step + step / 2, s = Math.min(5, step / 2); ctx.fillStyle = AMBER_INK; ctx.beginPath(); ctx.moveTo(x - s, 3); ctx.lineTo(x + s, 3); ctx.lineTo(x, 3 + 1.6 * s); ctx.fill(); });
+  dates(ctx, bottom + 14, runs);
+}
+function drawChoice() { // outline of the chosen capillary and read
+  const ctx = $('heat').getContext('2d'), rh = rowHeight(), gap = rh > 10 ? 2 : 1, { runs } = result;
+  ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  ctx.strokeRect(LEFT - 3, TOP + (lane - 1) * rh - 2, runs.length * step + 4, rh - gap + 4);
+  if (picked !== null) { ctx.lineWidth = 3; ctx.strokeRect(LEFT + picked * step - 1, TOP + (lane - 1) * rh - 1, step, rh - gap + 2); }
+}
+
+function drawChart(cv, k) {
+  const H = 170, top = 10, bottom = H - 26, { ctx } = surface(cv, H), { runs, caps } = result, end = LEFT + runs.length * step;
+  const own = caps[lane - 1].points.filter((p) => p.read[k] !== null), x = (i) => LEFT + i * step + step / 2;
+  const spread = runs.map((run) => {
+    const v = [...run.reads.values()].map((r) => r[k]).filter((n) => n !== null).sort((a, b) => a - b), q = (f) => { const at = f * (v.length - 1), i = Math.floor(at); return v[i] + ((v[i + 1] ?? v[i]) - v[i]) * (at - i); };
+    return v.length > 2 ? [q(0.25), q(0.5), q(0.75)] : null;
+  });
+  const all = [...own.map((p) => p.read[k]), ...spread.filter(Boolean).flat()];
+  if (!all.length) { ctx.fillStyle = DIM; ctx.fillText(t('keyUnknown'), LEFT, H / 2); return; }
+  // Signal spans a few powers of ten; noise and bases do not.
+  const log = k === 'signal', f = log ? (v) => Math.log10(Math.max(v, 1)) : (v) => v;
+  let ticks;
+  if (log) {
+    ticks = [1, 10, 100, 1000, 10000, 100000].filter((v, i, a) => (a[i + 1] ?? Infinity) > Math.min(...all) && (a[i - 1] ?? 0) < Math.max(...all));
+  } else {
+    const max = Math.max(...all, 1), raw = max / 3, ten = 10 ** Math.floor(Math.log10(raw)), size = [1, 2, 5, 10].find((m) => m * ten >= raw) * ten;
+    ticks = Array.from({ length: Math.ceil(max / size) + 1 }, (_, i) => i * size);
+  }
+  const lo = f(ticks[0]), hi = Math.max(f(ticks.at(-1)), lo + 1e-9), y = (v) => bottom - ((f(v) - lo) / (hi - lo)) * (bottom - top);
+  ctx.textAlign = 'right';
+  for (const v of ticks) { ctx.fillStyle = '#e4eaeb'; ctx.fillRect(LEFT, Math.round(y(v)), end - LEFT, 1); ctx.fillStyle = DIM; ctx.fillText(number(v, 1), LEFT - 8, y(v)); }
+  if (picked !== null) { ctx.fillStyle = '#c5e2e6'; ctx.fillRect(LEFT + picked * step, top, step, bottom - top); }
+  ctx.fillStyle = BAND;
+  spread.forEach((s, i) => { if (s) ctx.fillRect(LEFT + i * step, y(s[2]), step, Math.max(1, y(s[0]) - y(s[2]))); });
+  const line = (points, colour, width) => {
+    ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    points.forEach(([i, v], n) => (n ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
+    ctx.stroke();
+  };
+  line(spread.map((s, i) => s && [i, s[1]]).filter(Boolean), GREY, 1.5);
+  line(own.map((p) => [p.at, p.read[k]]), TEAL, 2);
+  const size = Math.min(4, Math.max(2.5, step / 3));
+  for (const p of own) {
+    ctx.beginPath(); ctx.arc(x(p.at), y(p.read[k]), p.failed ? size + 1 : size, 0, 7);
+    ctx.fillStyle = p.failed ? AMBER : TEAL; ctx.fill();
+    if (p.failed) { ctx.strokeStyle = AMBER_INK; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  dates(ctx, bottom + 15);
+}
+
+// ---------- monthly report ----------
+
+const monthName = (m) => new Date(m + '-01T00:00:00Z').toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const percent = (a, b) => (b ? `${number((100 * a) / b)}%` : '–');
+const count = (one, many, n) => (n === 1 ? t(one) : t(many, { n }));
+let report = null; // what is on the screen, see Monitor.monthReport
+
+function openReport() { // starts with the newest month that is over
+  const list = Monitor.months(result).map((m) => m.month);
+  month = list.findLast((m) => m < thisMonth()) || list.at(-1);
+  render();
+  $('work').parentElement.scrollTop = 0;
+  $('month').focus();
+}
+function renderReport() {
+  const list = Monitor.months(result).map((m) => m.month);
+  if (!list.includes(month)) month = list.at(-1); // the settings can leave out a month
+  $('month').replaceChildren(...[...list].reverse().map((m) => el('option', { value: m, textContent: monthName(m), selected: m === month })));
+  report = Monitor.monthReport(ownReads(), month, options());
+  const { total, previous, flagged, gone, runs, history } = report, news = flagged.filter((c) => c.isNew).length;
+  $('reportTitle').textContent = t('reportTitle', { month: monthName(month) });
+  $('reportPeriod').textContent = t('reportPeriod', { from: day(runs[0].start), to: day(runs.at(-1).start) }) + (month >= thisMonth() ? ` ${t('reportOpen')}` : '');
+  $('reportVerdict').textContent = (flagged.length ? count('flagged1', 'flagged', flagged.length) + (!news ? '' : news < flagged.length ? t('reportNew', { n: news }) : t(news === 1 ? 'reportNew1' : 'reportNewAll')) + '.' : t(report.judged ? 'allFine' : 'tooFew'));
+  $('reportFlags').replaceChildren(...(flagged.length ? [grid([t('capHead'), t('verdict'), t('reportWhy'), ...(previous ? [t('reportSince')] : []), t('reportFails')], flagged.map((c) => {
+    const row = [String(c.lane), stateText(c), why(c), ...(previous ? [t(c.isNew ? 'isNew' : 'isKnown')] : []), t('reportOf', { n: c.points.filter((p) => p.failed).length, of: c.points.length })];
+    row.flag = true;
+    return row;
+  }), 9)] : []));
+  const lines = [...(gone.length ? [t('reportGone', { list: gone.join(', ') })] : []), ...wholeTrend(report)];
+  $('reportLines').replaceChildren(...lines.map((s) => el('li', { textContent: s })));
+  $('reportLines').hidden = !lines.length;
+  $('reportAdvice').hidden = !flagged.length;
+
+  const change = (k) => {
+    if (!previous || total[k] === null || !previous[k]) return '–';
+    const p = Math.round(100 * (total[k] / previous[k] - 1));
+    return `${p > 0 ? '+' : p < 0 ? '−' : ''}${number(Math.abs(p))}%`;
+  };
+  const fails = (m) => (m.failed === null ? '–' : `${number(m.failed)} (${percent(m.failed, m.reads)})`);
+  $('reportTotals').replaceChildren(grid(['', monthName(month), ...(previous ? [monthName(previous.month), t('reportChange')] : [])], [
+    [t('reportRuns'), number(total.runs), ...(previous ? [number(previous.runs), ''] : [])],
+    [t('reportFailedRuns'), number(total.failedRuns), ...(previous ? [number(previous.failedRuns), ''] : [])],
+    [t('reads'), number(total.reads), ...(previous ? [number(previous.reads), ''] : [])],
+    [t('reportFailedReads'), fails(total), ...(previous ? [fails(previous), ''] : [])],
+    ...MODES.map((k) => [t(k), shown(k, total[k]), ...(previous ? [shown(k, previous[k]), change(k)] : [])]),
+  ], 1));
+  const bad = runs.filter((r) => r.failed);
+  $('reportBad').replaceChildren(...bad.map((r) => el('li', { textContent: `${day(r.start)} ${r.start.slice(11, 16)}${r.name ? `, ${r.name}` : ''}` })));
+  $('reportBadBox').hidden = !bad.length;
+  $('reportKey').replaceChildren(...mapKey());
+  $('reportHistoryBox').hidden = history.length < 3; // two months are already side by side
+  $('reportHistory').replaceChildren(grid([t('reportMonth'), t('reportRuns'), t('reads'), t('reportFailedReads'), ...MODES.map((k) => t(k))],
+    history.map((m) => [monthName(m.month), number(m.runs), number(m.reads), fails(m), ...MODES.map((k) => shown(k, m[k]))]), 1));
+  const { limit, from, skip } = options();
+  $('reportBasis').textContent = [t('reportBasis', { limit: number(limit, 1) }), from && t('reportFrom', { date: day(from) }), skip.trim() && t('reportSkip', { words: skip.trim() }), t('reportMade', { v: TOOL.version })].filter(Boolean).join(' ');
+  draw();
+}
+const drawReport = () => drawHeat($('reportHeat'), report, 'sn', 2); // sharp enough to print
+$('openReport').onclick = openReport;
+$('month').onchange = () => { month = $('month').value; render(); };
+$('closeReport').onclick = () => { month = ''; render(); $('openReport').focus(); };
+$('print').onclick = () => print();
+// The browser suggests the title of the page as the name of the PDF.
+addEventListener('beforeprint', () => { if (reads.length && month) document.title = `${t('reportFile')} ${month} ${$('name').textContent}`; });
+addEventListener('afterprint', () => { document.title = t('app'); });
+
+// ---------- pointer, keyboard, controls ----------
+
+function under(e) { // the run and, on the map, the capillary below the pointer
+  const at = Math.floor((e.offsetX - LEFT) / step), l = e.currentTarget.id === 'heat' ? Math.floor((e.offsetY - TOP) / rowHeight()) + 1 : lane;
+  return at >= 0 && at < result.runs.length && l >= 1 && l <= result.count ? point(l, at) : null;
+}
+function listen(cv) {
+  cv.addEventListener('pointermove', (e) => {
+    const p = under(e), tip = $('tip');
+    tip.hidden = !p;
+    if (!p) return;
+    tip.textContent = describe(p);
+    tip.style.left = Math.max(4, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)) + 'px';
+    tip.style.top = (e.clientY + 18 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 12 : e.clientY + 18) + 'px';
+  });
+  cv.addEventListener('pointerleave', () => { $('tip').hidden = true; });
+  cv.addEventListener('click', (e) => { const p = under(e); if (p) choose(p.read.lane, p.at); });
+}
+listen($('heat'));
+$('heat').addEventListener('keydown', (e) => {
+  const move = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  if (!move) return;
+  e.preventDefault();
+  if (picked === null) { const last = result.caps[lane - 1].points.at(-1); return last && show(lane, last.at); }
+  let l = lane, at = picked;
+  do { l += move[0]; at += move[1]; } while (l >= 1 && l <= result.count && at >= 0 && at < result.runs.length && !point(l, at)); // skip empty places
+  if (point(l, at)) show(l, at);
+});
+function show(l, at) {
+  choose(l, at);
+  const box = $('heat').parentElement, x = LEFT + at * step;
+  if (x < box.scrollLeft + LEFT || x + step > box.scrollLeft + box.clientWidth) box.scrollLeft = x - box.clientWidth / 2;
+}
+function link() { // the map and the charts scroll sideways together
+  const boxes = [$('heat').parentElement, ...document.querySelectorAll('#chartList .scroll')];
+  for (const b of boxes) b.onscroll = () => boxes.forEach((o) => { if (o !== b && o.scrollLeft !== b.scrollLeft) o.scrollLeft = b.scrollLeft; });
+}
+
+$('skip').value = recall('skip') ?? 'blank, blanco, leeg, empty, ntc';
+$('limit').value = recall('limit') || Monitor.LIMIT;
+for (const id of ['files', 'folder']) $(id).onchange = (e) => { const files = [...e.target.files]; e.target.value = ''; add(files); };
+$('machine').onchange = (e) => { chooseMachine(e.target.value); update(true); };
+$('from').onchange = () => { if (!isExample) remember('from.' + machine, $('from').value); update(); };
+$('skip').onchange = () => { remember('skip', $('skip').value); update(); };
+$('limit').onchange = () => { if (!($('limit').value > 0)) $('limit').value = Monitor.LIMIT; remember('limit', $('limit').value); update(); };
+$('save').onclick = saveCsv;
+$('example').onclick = () => { reset(); reads = exampleReads(); isExample = true; chooseMachine(Monitor.machineKey(reads[0])); update(true); };
+addEventListener('resize', draw);
+addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) $('hint').hidden = false; });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('hint').hidden = true; });
+addEventListener('drop', (e) => { e.preventDefault(); $('hint').hidden = true; dropped(e.dataTransfer).catch(() => setStatus(() => t('noFolder'))); });
+start();
+</script>
+</body>
+</html>
