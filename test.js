@@ -119,6 +119,34 @@ test('Mann-Kendall and Theil-Sen on a straight line', () => {
   assert.ok(Math.abs(z - 44 / Math.sqrt(125)) < 1e-9);
 });
 
+// ---------- report per month ----------
+
+const inMonths = (reads, perMonth) => reads.map((r) => { const run = +r.run.slice(1), at = new Date(Date.UTC(2025, 10 + Math.floor(run / perMonth), 1 + (run % perMonth))); return { ...r, start: at.toISOString().slice(0, 10) + ' 10:00:00' }; });
+test('a month is judged with what was known at its end', () => {
+  const reads = inMonths(instrument(4, 24, (l, r) => (l === 2 && r > 11 && r < 16 ? dead : {})), 8); // 8 runs in November, December and January
+  const at = (m) => M.monthReport(reads, m);
+  assert.deepEqual([at('2025-11').previous, at('2025-11').flagged, at('2025-11').gone], [null, [], []]);
+  const december = at('2025-12');
+  assert.deepEqual(december.flagged.map((c) => [c.lane, c.state, c.isNew, c.points.length]), [[2, 'fail', true, 8]]);
+  assert.deepEqual([december.total.runs, december.total.reads, december.total.failed, december.previous.month, december.runs.length], [8, 32, 4, '2025-11', 8]);
+  const january = at('2026-01');
+  assert.deepEqual([january.flagged, january.gone], [[], [2]]);
+  assert.deepEqual(january.history.map((m) => m.month), ['2025-11', '2025-12', '2026-01']);
+  assert.equal(at('2026-02'), null);
+});
+test('a capillary that stood out before is not called new, and settings count in the report', () => {
+  const reads = inMonths(instrument(4, 16, (l) => (l === 3 ? { signal: 250 } : {})), 8);
+  assert.deepEqual(M.monthReport(reads, '2025-12').flagged.map((c) => [c.lane, c.isNew]), [[3, false]]);
+  const later = M.monthReport(reads, '2025-12', { from: '2025-12-01' });
+  assert.deepEqual([later.previous, later.flagged[0].isNew], [null, null]);
+});
+test('medians of a month leave out failed reads, and missing values stay unknown', () => {
+  const reads = inMonths(instrument(4, 6, (l) => (l === 1 ? dead : { signal: 1000 })), 8);
+  assert.deepEqual([M.monthReport(reads, '2025-11').total.signal, M.monthReport(reads, '2025-11').total.failed], [1000, 6]);
+  const old = M.monthReport(inMonths(instrument(4, 6, () => ({ noise: null, q20: null })), 8), '2025-11').total;
+  assert.deepEqual([old.failed, old.noise, old.sn, old.q20], [null, null, null, null]);
+});
+
 // ---------- measurements file ----------
 
 test('CSV comes back the same, in both notations', () => {

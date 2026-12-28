@@ -3,10 +3,11 @@
 const MODES = ['sn', 'signal', 'noise', 'q20'], CHARTS = [['signal', 'chartSignal'], ['noise', 'chartNoise'], ['q20', 'chartQ20']];
 const INK = '#13262c', DIM = '#4d626a', RULE = '#cbd6d8', TEAL = '#0b6170', AMBER = '#f2a93b', AMBER_INK = '#8a4b00', BAND = '#dde5e7', GREY = '#7d949b';
 const RAMP = [[214, 236, 238], [126, 188, 196], [43, 127, 141], [9, 62, 73]];
-const FONT = '13px "Segoe UI",system-ui,sans-serif', LEFT = 58, FLAGS = ['fail', 'falling', 'weak', 'noisy'];
+const FONT = '13px "Segoe UI",system-ui,sans-serif', LEFT = 58, { FLAGS } = Monitor;
 
 let reads = [], known = new Set(), problems = [], isExample = false;
 let machine = '', result = null, mode = 'sn', lane = 1, picked = null; // picked: run index of the selected read
+let month = ''; // the month of the report on the screen, as '2026-03'; empty when the map is shown
 let status = () => '';
 const setStatus = (f) => { status = f; $('status').textContent = f(); };
 const number = (v, digits = 0) => (v === null || v === undefined ? '–' : v.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
@@ -53,7 +54,7 @@ async function load(files, mine) {
 }
 function reset() {
   round++;
-  reads = []; known = new Set(); problems = []; isExample = false; machine = ''; result = null; picked = null;
+  reads = []; known = new Set(); problems = []; isExample = false; machine = ''; result = null; picked = null; month = '';
   setStatus(() => '');
 }
 function machines() {
@@ -99,9 +100,10 @@ function saveCsv() {
 
 // ---------- verdict and tables ----------
 
+const ownReads = () => reads.filter((r) => Monitor.machineKey(r) === machine);
+const options = () => ({ limit: Number($('limit').value) > 0 ? Number($('limit').value) : Monitor.LIMIT, from: $('from').value, skip: $('skip').value });
 function update(jump = false) {
-  const own = reads.filter((r) => Monitor.machineKey(r) === machine), limit = Number($('limit').value);
-  result = reads.length ? Monitor.judge(own, { limit: limit > 0 ? limit : Monitor.LIMIT, from: $('from').value, skip: $('skip').value }) : null;
+  result = reads.length ? Monitor.judge(ownReads(), options()) : null;
   if (result) {
     const worst = result.caps.filter((c) => FLAGS.includes(c.state)).sort((a, b) => FLAGS.indexOf(a.state) - FLAGS.indexOf(b.state))[0];
     if (jump || !result.caps[lane - 1]?.n) { lane = (worst || result.caps.find((c) => c.n))?.lane || 1; picked = null; }
@@ -110,6 +112,7 @@ function update(jump = false) {
   render();
 }
 const why = (c) => (c.state === 'fail' ? t(c.why.n === c.why.of ? 'whyFailRow' : 'whyFail', c.why) : t({ falling: 'whyFalling', weak: 'whyWeak', noisy: 'whyNoisy' }[c.state], c.why));
+const wholeTrend = (j) => [['falling', 'allFalling'], ['rising', 'allRising']].filter(([k]) => j[k]).map(([k, text]) => t(text, { n: j[k].n, pct: Math.round(100 * j[k].change) }));
 const stateText = (c) => t(c.state === 'none' ? 'no' : c.state);
 
 function render() {
@@ -131,9 +134,13 @@ function render() {
   $('keep').hidden = isExample;
   $('name').textContent = info.name + (info.model && !info.name.includes(info.model) ? ` (${info.model})` : '');
   const { runs, caps } = result, empty = !runs.length;
-  $('verdict').hidden = $('plots').hidden = empty;
+  $('verdict').hidden = $('plots').hidden = empty || !!month;
+  $('overview').hidden = !!month && !empty;
+  $('report').hidden = empty || !month;
+  $('openReport').hidden = empty || !!month;
   $('overview').textContent = (empty ? t('none') : t('overview', { caps: result.count, runs: runs.length, from: day(runs[0].start), to: day(runs.at(-1).start) }) + '.') + (result.skipped ? ` ${t('skipped', { n: result.skipped })}.` : '');
   if (empty) return;
+  if (month) return renderReport();
 
   const flagged = caps.filter((c) => FLAGS.includes(c.state));
   $('verdictTitle').textContent = flagged.length === 1 ? t('flagged1') : flagged.length ? t('flagged', { n: flagged.length }) : t(caps.some((c) => c.state === 'ok') ? 'allFine' : 'tooFew');
@@ -143,18 +150,13 @@ function render() {
     return b;
   }));
   $('advice').hidden = !flagged.length;
-  const lines = [];
-  if (result.falling) lines.push(t('allFalling', { n: result.falling.n, pct: Math.round(100 * result.falling.change) }));
-  if (result.rising) lines.push(t('allRising', { n: result.rising.n, pct: Math.round(100 * result.rising.change) }));
+  const lines = wholeTrend(result);
   if (result.failedRuns) lines.push(result.failedRuns === 1 ? t('failedRuns1') : t('failedRuns', { n: result.failedRuns }));
   $('whole').replaceChildren(...lines.map((s) => el('li', { textContent: s })));
   $('whole').hidden = !lines.length;
 
   $('modes').replaceChildren(...MODES.map((m) => { const b = el('button', { type: 'button', textContent: t(m), onclick: () => { mode = m; render(); } }); b.setAttribute('aria-pressed', m === mode); return b; }));
-  const swatch = (style, text) => el('span', {}, el('i', { style }), text);
-  $('mapKey').replaceChildren(el('span', {}, t('low'), el('i', { id: 'ramp', style: `width:90px;background:linear-gradient(90deg,${RAMP.map((c) => `rgb(${c})`)})` }), t('high')),
-    swatch(`background:${AMBER}`, t('keyFail')), swatch(`background:repeating-linear-gradient(135deg,#fff 0 3px,${GREY} 3px 4px);border:1px solid ${GREY}`, t('keyUnknown')),
-    el('span', {}, el('b', { textContent: '▼', style: `color:${AMBER_INK}` }), t('keyRun')), el('span', {}, el('b', { textContent: '▶', style: `color:${AMBER_INK}` }), t('keyFlag')));
+  $('mapKey').replaceChildren(...mapKey());
   const table = $('capRows');
   table.replaceChildren(grid([t('capHead'), t('verdict'), t('reads'), t('fails'), t('rel'), t('sn'), t('signal'), t('noise'), t('q20')], caps.filter((c) => c.n).map((c) => {
     const tr = [el('button', { type: 'button', textContent: c.lane, onclick: () => choose(c.lane, null) }), stateText(c), c.n, c.fails, c.rel === null ? '–' : `${number(100 * c.rel)}%`, ...MODES.map((k) => shown(k, c[k]))];
@@ -163,6 +165,11 @@ function render() {
   }), 2));
   renderChosen();
 }
+
+const swatch = (style, text) => el('span', {}, el('i', { style }), text);
+const mapKey = () => [el('span', {}, t('low'), el('i', { style: `width:90px;height:12px;background:linear-gradient(90deg,${RAMP.map((c) => `rgb(${c})`)})` }), t('high')),
+  swatch(`background:${AMBER}`, t('keyFail')), swatch(`background:repeating-linear-gradient(135deg,#fff 0 3px,${GREY} 3px 4px);border:1px solid ${GREY}`, t('keyUnknown')),
+  el('span', {}, el('b', { textContent: '▼', style: `color:${AMBER_INK}` }), t('keyRun')), el('span', {}, el('b', { textContent: '▶', style: `color:${AMBER_INK}` }), t('keyFlag'))];
 
 /** Table with numbers right-aligned from column `from` on. */
 function grid(head, rows, from) {
@@ -208,10 +215,10 @@ function describe(p) {
 // ---------- drawing: every canvas has the same columns, one per run ----------
 
 let step = 20;
-function surface(cv, h) {
-  const n = result.runs.length, room = Math.max(240, cv.parentElement.clientWidth) - LEFT - 14;
+function surface(cv, h, n = result.runs.length, sharp = 1) {
+  const room = Math.max(240, cv.parentElement.clientWidth) - LEFT - 14;
   step = Math.min(34, Math.max(7, room / n));
-  const w = Math.ceil(LEFT + n * step + 14), dpr = Math.min(devicePixelRatio || 1, 16000 / w);
+  const w = Math.ceil(LEFT + n * step + 14), dpr = Math.min(Math.max(devicePixelRatio || 1, sharp), 16000 / w);
   cv.style.width = w + 'px'; cv.style.height = h + 'px';
   cv.width = w * dpr; cv.height = h * dpr;
   const ctx = cv.getContext('2d');
@@ -220,29 +227,31 @@ function surface(cv, h) {
   return { ctx, w };
 }
 const TOP = 16;
-const rowHeight = () => Math.min(26, Math.max(6, Math.floor(420 / result.count)));
+const rowHeight = (count = result.count) => Math.min(26, Math.max(6, Math.floor(420 / count)));
 const shade = (f) => { const x = Math.min(1, Math.max(0, f)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)); return `rgb(${RAMP[i].map((v, c) => Math.round(v + (RAMP[i + 1][c] - v) * (x - i)))})`; };
 
 function draw() {
   if (!result?.runs.length) return;
-  drawHeat();
+  if (month) return drawReport();
+  drawHeat($('heat'), result, mode);
+  drawChoice();
   for (const [k] of CHARTS) drawChart($('chart-' + k), k);
 }
 
-function dates(ctx, y) { // the date of a run, wherever there is room for it
+function dates(ctx, y, runs = result.runs) { // the date of a run, wherever there is room for it
   ctx.fillStyle = DIM; ctx.textAlign = 'left';
   let free = 0, last = '';
-  result.runs.forEach((run, i) => {
+  runs.forEach((run, i) => {
     const x = LEFT + i * step, s = day(run.start), w = ctx.measureText(s).width;
-    if (s === last || x < free || (x + w > LEFT + result.runs.length * step + 14 && i)) return;
+    if (s === last || x < free || (x + w > LEFT + runs.length * step + 14 && i)) return;
     ctx.fillRect(x + step / 2 - 0.5, y - 12, 1, 4);
     ctx.fillText(s, x, y);
     free = x + w + 14; last = s;
   });
 }
 
-function drawHeat() {
-  const { runs, caps, count } = result, rh = rowHeight(), bottom = TOP + count * rh, { ctx } = surface($('heat'), bottom + 26);
+function drawHeat(cv, { runs, caps, count }, mode, sharp) {
+  const rh = rowHeight(count), bottom = TOP + count * rh, { ctx } = surface(cv, bottom + 26, runs.length, sharp);
   const values = caps.flatMap((c) => c.points.filter((p) => !p.failed && p.read[mode] > 0).map((p) => Math.log(p.read[mode]))).sort((a, b) => a - b);
   const lo = values[Math.floor(values.length * 0.02)] ?? 0, hi = Math.max(values[Math.floor(values.length * 0.98)] ?? 1, lo + 0.7); // small differences stay small
   const gap = rh > 10 ? 2 : 1, every = rh >= 14 ? 1 : count > 48 ? 8 : 4;
@@ -260,10 +269,13 @@ function drawHeat() {
     }
   });
   runs.forEach((run, i) => { if (!run.failed) return; const x = LEFT + i * step + step / 2, s = Math.min(5, step / 2); ctx.fillStyle = AMBER_INK; ctx.beginPath(); ctx.moveTo(x - s, 3); ctx.lineTo(x + s, 3); ctx.lineTo(x, 3 + 1.6 * s); ctx.fill(); });
+  dates(ctx, bottom + 14, runs);
+}
+function drawChoice() { // outline of the chosen capillary and read
+  const ctx = $('heat').getContext('2d'), rh = rowHeight(), gap = rh > 10 ? 2 : 1, { runs } = result;
   ctx.strokeStyle = INK; ctx.lineWidth = 2;
   ctx.strokeRect(LEFT - 3, TOP + (lane - 1) * rh - 2, runs.length * step + 4, rh - gap + 4);
   if (picked !== null) { ctx.lineWidth = 3; ctx.strokeRect(LEFT + picked * step - 1, TOP + (lane - 1) * rh - 1, step, rh - gap + 2); }
-  dates(ctx, bottom + 14);
 }
 
 function drawChart(cv, k) {
@@ -306,6 +318,73 @@ function drawChart(cv, k) {
   }
   dates(ctx, bottom + 15);
 }
+
+// ---------- monthly report ----------
+
+const monthName = (m) => new Date(m + '-01T00:00:00Z').toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const percent = (a, b) => (b ? `${number((100 * a) / b)}%` : '–');
+const count = (one, many, n) => (n === 1 ? t(one) : t(many, { n }));
+let report = null; // what is on the screen, see Monitor.monthReport
+
+function openReport() { // starts with the newest month that is over
+  const list = Monitor.months(result).map((m) => m.month);
+  month = list.findLast((m) => m < thisMonth()) || list.at(-1);
+  render();
+  $('work').parentElement.scrollTop = 0;
+  $('month').focus();
+}
+function renderReport() {
+  const list = Monitor.months(result).map((m) => m.month);
+  if (!list.includes(month)) month = list.at(-1); // the settings can leave out a month
+  $('month').replaceChildren(...[...list].reverse().map((m) => el('option', { value: m, textContent: monthName(m), selected: m === month })));
+  report = Monitor.monthReport(ownReads(), month, options());
+  const { total, previous, flagged, gone, runs, history } = report, news = flagged.filter((c) => c.isNew).length;
+  $('reportTitle').textContent = t('reportTitle', { month: monthName(month) });
+  $('reportPeriod').textContent = t('reportPeriod', { from: day(runs[0].start), to: day(runs.at(-1).start) }) + (month >= thisMonth() ? ` ${t('reportOpen')}` : '');
+  $('reportVerdict').textContent = (flagged.length ? count('flagged1', 'flagged', flagged.length) + (!news ? '' : news < flagged.length ? t('reportNew', { n: news }) : t(news === 1 ? 'reportNew1' : 'reportNewAll')) + '.' : t(report.judged ? 'allFine' : 'tooFew'));
+  $('reportFlags').replaceChildren(...(flagged.length ? [grid([t('capHead'), t('verdict'), t('reportWhy'), ...(previous ? [t('reportSince')] : []), t('reportFails')], flagged.map((c) => {
+    const row = [String(c.lane), stateText(c), why(c), ...(previous ? [t(c.isNew ? 'isNew' : 'isKnown')] : []), t('reportOf', { n: c.points.filter((p) => p.failed).length, of: c.points.length })];
+    row.flag = true;
+    return row;
+  }), 9)] : []));
+  const lines = [...(gone.length ? [t('reportGone', { list: gone.join(', ') })] : []), ...wholeTrend(report)];
+  $('reportLines').replaceChildren(...lines.map((s) => el('li', { textContent: s })));
+  $('reportLines').hidden = !lines.length;
+  $('reportAdvice').hidden = !flagged.length;
+
+  const change = (k) => {
+    if (!previous || total[k] === null || !previous[k]) return '–';
+    const p = Math.round(100 * (total[k] / previous[k] - 1));
+    return `${p > 0 ? '+' : p < 0 ? '−' : ''}${number(Math.abs(p))}%`;
+  };
+  const fails = (m) => (m.failed === null ? '–' : `${number(m.failed)} (${percent(m.failed, m.reads)})`);
+  $('reportTotals').replaceChildren(grid(['', monthName(month), ...(previous ? [monthName(previous.month), t('reportChange')] : [])], [
+    [t('reportRuns'), number(total.runs), ...(previous ? [number(previous.runs), ''] : [])],
+    [t('reportFailedRuns'), number(total.failedRuns), ...(previous ? [number(previous.failedRuns), ''] : [])],
+    [t('reads'), number(total.reads), ...(previous ? [number(previous.reads), ''] : [])],
+    [t('reportFailedReads'), fails(total), ...(previous ? [fails(previous), ''] : [])],
+    ...MODES.map((k) => [t(k), shown(k, total[k]), ...(previous ? [shown(k, previous[k]), change(k)] : [])]),
+  ], 1));
+  const bad = runs.filter((r) => r.failed);
+  $('reportBad').replaceChildren(...bad.map((r) => el('li', { textContent: `${day(r.start)} ${r.start.slice(11, 16)}${r.name ? `, ${r.name}` : ''}` })));
+  $('reportBadBox').hidden = !bad.length;
+  $('reportKey').replaceChildren(...mapKey());
+  $('reportHistoryBox').hidden = history.length < 3; // two months are already side by side
+  $('reportHistory').replaceChildren(grid([t('reportMonth'), t('reportRuns'), t('reads'), t('reportFailedReads'), ...MODES.map((k) => t(k))],
+    history.map((m) => [monthName(m.month), number(m.runs), number(m.reads), fails(m), ...MODES.map((k) => shown(k, m[k]))]), 1));
+  const { limit, from, skip } = options();
+  $('reportBasis').textContent = [t('reportBasis', { limit: number(limit, 1) }), from && t('reportFrom', { date: day(from) }), skip.trim() && t('reportSkip', { words: skip.trim() }), t('reportMade', { v: TOOL.version })].filter(Boolean).join(' ');
+  draw();
+}
+const drawReport = () => drawHeat($('reportHeat'), report, 'sn', 2); // sharp enough to print
+$('openReport').onclick = openReport;
+$('month').onchange = () => { month = $('month').value; render(); };
+$('closeReport').onclick = () => { month = ''; render(); $('openReport').focus(); };
+$('print').onclick = () => print();
+// The browser suggests the title of the page as the name of the PDF.
+addEventListener('beforeprint', () => { if (reads.length && month) document.title = `${t('reportFile')} ${month} ${$('name').textContent}`; });
+addEventListener('afterprint', () => { document.title = t('app'); });
 
 // ---------- pointer, keyboard, controls ----------
 

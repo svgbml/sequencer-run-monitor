@@ -23,10 +23,21 @@ Installeren is niet nodig. Heb je nog geen eigen bestanden? Open dan het voorbee
 - Alle capillairen en runs in één kaart, op signaal/ruis, signaal, ruis of aantal basen met Q20 of hoger
 - Per capillair de grafieken van signaal, ruis en Q20-basen, naast de rest van de run
 - Capillairen aanwijzen die vaak mislukken, zwakker worden, een zwak signaal of veel ruis hebben
+- Een maandrapport maken met de cijfers van de maand, het verschil met de vorige maand en de capillairen die opvallen, om af te drukken of als PDF op te slaan
 - Melden dat het signaal van het hele apparaat daalt of de ruis stijgt
 - Meerdere apparaten uit elkaar houden
 - Alleen runs vanaf de laatste arraywissel tellen, en lege wells op naam overslaan
 - Metingen opslaan als CSV en later samen met nieuwe runs weer openen
+
+## Maandrapport
+
+De knop *Maandrapport* maakt voor elke maand met geopende runs vanzelf een rapport. Het begint met de laatste maand die voorbij is. Kies *Afdrukken of opslaan als PDF* om het te bewaren.
+
+- Het oordeel telt alleen runs tot en met het einde van die maand. Wat daarna gebeurt, verandert een ouder rapport dus niet.
+- Andere instellingen, zoals de datum van de laatste arraywissel, veranderen oude rapporten wel. Sla het rapport daarom elke maand op.
+- Medianen in het rapport tellen alleen reads die lukten.
+- Het rapport bevat geen samplenamen. De namen van mislukte runs en het apparaat staan er wel in.
+- Het programma draait niet op de achtergrond: open eerst de nieuwe runs, samen met het CSV-bestand van eerdere maanden.
 
 ## Internet en updates
 

@@ -64,7 +64,6 @@ canvas { display:block }
 .key { font-size:.9rem; color:var(--dim); gap:.3rem 1.2rem; margin:.4rem 0 }
 .key span { display:inline-flex; align-items:center; gap:.4rem }
 .key i { width:14px; height:14px; border-radius:2px; flex:none }
-#ramp { width:90px; height:12px }
 #read { margin:.2rem 0 1rem; min-height:4.6rem }
 #read table { margin-top:.3rem }
 #charts h3 { margin:.9rem 0 .2rem }
@@ -77,6 +76,12 @@ tbody tr { border-top:1px solid var(--rule) }
 tr.on { background:#dcebed }
 tr.flag td:nth-child(2) { color:var(--amber-ink); font-weight:600 }
 td button { min-height:32px; padding:0 .6rem }
+#top { justify-content:space-between }
+#report { display:grid; grid-template-columns:minmax(0,1fr); gap:1.4rem; max-width:62rem }
+#report section { display:grid; grid-template-columns:minmax(0,1fr); gap:.5rem }
+#report ul { margin:0; padding-left:1.1rem }
+#reportFlags td:nth-child(3) { white-space:normal; min-width:15rem }
+#reportBar { border-bottom:1px solid var(--rule); padding-bottom:1rem }
 details summary { cursor:pointer; font:600 1.15rem var(--din); min-height:44px; display:list-item; padding-top:.6rem }
 #tip { position:fixed; z-index:3; pointer-events:none; background:var(--ink); color:#fff; padding:.45rem .7rem; border-radius:4px; font-size:.9rem; line-height:1.4; white-space:pre-line; max-width:20rem }
 
@@ -99,6 +104,17 @@ a { color:var(--teal) }
 @media (min-width:900px) {
   body { display:grid; grid-template-columns:19rem minmax(0,1fr); height:100dvh }
   #side, main { height:100dvh; overflow:auto }
+}
+@media print {
+  @page { size:A4; margin:14mm }
+  * { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  body, main { display:block; height:auto; overflow:visible; font-size:12px }
+  #side, #update, #reportBar, #openReport, #tip, #hint { display:none !important }
+  #work { padding:0 }
+  .scroll { overflow:visible }
+  canvas { max-width:100%; height:auto !important }
+  #report section, tr { break-inside:avoid }
+  th, td { padding-right:.9rem; white-space:normal }
 }
 @media (max-width:899px) { #work { padding-inline:.75rem } #modes button { flex:1 1 auto } }
 </style>
@@ -137,7 +153,21 @@ a { color:var(--teal) }
   </section>
   <div id="work" hidden>
     <p id="note" data-t="exampleNote"></p>
-    <header><h2 id="name"></h2><p id="overview" class="dim"></p></header>
+    <header class="row" id="top"><div><h2 id="name"></h2><p id="overview" class="dim"></p></div><button type="button" id="openReport" class="act" data-t="openReport"></button></header>
+    <article id="report" hidden>
+      <div class="row" id="reportBar">
+        <label class="row"><span data-t="reportMonth"></span><select id="month"></select></label>
+        <button type="button" id="print" class="act" data-t="print"></button>
+        <button type="button" id="closeReport" data-t="closeReport"></button>
+      </div>
+      <section><h2 id="reportTitle"></h2><p id="reportPeriod" class="dim"></p></section>
+      <section><h3 id="reportVerdict"></h3><div class="scroll" id="reportFlags"></div><ul id="reportLines"></ul><p id="reportAdvice" class="dim" data-t="advice"></p></section>
+      <section><h3 data-t="reportTotalsTitle"></h3><div class="scroll" id="reportTotals"></div><p class="dim" data-t="reportMedians"></p></section>
+      <section><h3 data-t="reportMap"></h3><div class="scroll"><canvas id="reportHeat" role="img" data-ta="reportMapLabel"></canvas></div><div class="row key" id="reportKey"></div></section>
+      <section id="reportBadBox"><h3 data-t="reportBadTitle"></h3><ul id="reportBad"></ul></section>
+      <section id="reportHistoryBox"><h3 data-t="reportHistoryTitle"></h3><div class="scroll" id="reportHistory"></div></section>
+      <p id="reportBasis" class="dim"></p>
+    </article>
     <section id="verdict"><h3 id="verdictTitle"></h3><div id="flags"></div><ul id="whole"></ul><p id="advice" class="dim" data-t="advice"></p></section>
     <div id="plots">
       <section>

@@ -8,6 +8,7 @@ globalThis.Monitor = (() => {
   const LIMIT = 25; // signal to noise; DNA Sequencing by CE Chemistry Guide (4305080): basecalling can work "as low as 25"
   const READABLE = 100; // bases of Q20 or better: with this many a read did not fail, whatever its signal
   const BASES = 'ACGT';
+  const FLAGS = ['fail', 'falling', 'weak', 'noisy']; // verdicts that need attention, worst first
   const latin1 = (u8) => Array.from(u8, (c) => String.fromCharCode(c)).join('');
   // The code is what the interface translates; the message is for developers.
   const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -193,6 +194,43 @@ globalThis.Monitor = (() => {
       falling: steady(logs('signal'), -1), rising: steady(logs('noise'), 1) };
   }
 
+  // ---------- report per month ----------
+
+  const monthOf = (r) => r.start.slice(0, 7);
+
+  /** Totals per month, oldest first. `result` comes from judge(). Medians leave out failed reads. */
+  function months(result) {
+    const list = new Map(), all = result.caps.flatMap((c) => c.points);
+    for (const run of result.runs) {
+      const k = monthOf(run);
+      if (!list.has(k)) list.set(k, { month: k, runs: 0, failedRuns: 0, points: [] });
+      list.get(k).runs++;
+      if (run.failed) list.get(k).failedRuns++;
+    }
+    for (const p of all) list.get(monthOf(result.runs[p.at])).points.push(p);
+    return [...list.values()].map(({ points, ...m }) => {
+      const good = points.filter((p) => !p.failed), rated = points.filter((p) => p.failed !== null);
+      return { ...m, reads: points.length, failed: rated.length ? rated.filter((p) => p.failed).length : null,
+        ...Object.fromEntries(['sn', 'signal', 'noise', 'q20'].map((k) => [k, median(good.map((p) => p.read[k]).filter((v) => v !== null))])) };
+    });
+  }
+
+  /** One month, judged with everything known at its end and nothing later, next to the month with runs before it. */
+  function monthReport(all, month, options = {}) {
+    const upTo = (m) => judge(all.filter((r) => monthOf(r) <= m), options);
+    const now = upTo(month), list = months(now), at = list.findIndex((m) => m.month === month);
+    if (at < 0) return null;
+    const before = at ? upTo(list[at - 1].month) : null, first = now.runs.findIndex((r) => monthOf(r) === month);
+    const flagged = (j) => j.caps.filter((c) => FLAGS.includes(c.state)), was = (lane) => before?.caps[lane - 1]?.state;
+    const caps = now.caps.map((c) => ({ ...c, points: c.points.filter((p) => p.at >= first).map((p) => ({ ...p, at: p.at - first })) }));
+    return { month, total: list[at], previous: at ? list[at - 1] : null, history: list.slice(Math.max(0, at - 11), at + 1),
+      runs: now.runs.slice(first), caps, count: now.count, judged: now.caps.some((c) => c.state !== 'none' && c.state !== 'few'),
+      flagged: flagged({ caps }).sort((a, b) => FLAGS.indexOf(a.state) - FLAGS.indexOf(b.state) || a.lane - b.lane)
+        .map((c) => ({ ...c, isNew: before ? !FLAGS.includes(was(c.lane)) : null })),
+      gone: before ? flagged(before).map((c) => c.lane).filter((lane) => !FLAGS.includes(now.caps[lane - 1].state)) : [],
+      falling: now.falling, rising: now.rising };
+  }
+
   // ---------- measurements as CSV, so old runs do not have to be opened again ----------
 
   const TEXTS = ['machine', 'model', 'run', 'start', 'collected', 'well', 'sample', 'file'], NUMBERS = ['lane', 'lanes', 'q20'];
@@ -236,6 +274,6 @@ globalThis.Monitor = (() => {
     return `${m[3]}-${two(m[2])}-${two(m[1])} ${two(m[4])}:${m[5]}:${m[6] || '00'}`;
   }
 
-  return { LIMIT, BASES, readAbif, measure, complete, machineKey, readKey, median, trend, groupRuns, judge, toCsv, fromCsv };
+  return { LIMIT, BASES, FLAGS, months, monthReport, readAbif, measure, complete, machineKey, readKey, median, trend, groupRuns, judge, toCsv, fromCsv };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.Monitor;

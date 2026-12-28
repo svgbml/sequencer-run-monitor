@@ -6,6 +6,12 @@
       "name": "overview",
       "alt": "Sequencer Run Monitor met het verzonnen voorbeeld: twee capillairen die opvallen en een overzicht per run",
       "steps": [{ "click": "#example" }]
+    },
+    {
+      "name": "report",
+      "alt": "Maandrapport van het verzonnen voorbeeld, met de capillairen die opvallen en de cijfers naast die van de vorige maand",
+      "now": "2026-03-10T12:00:00",
+      "steps": [{ "click": "#example" }, { "click": "#openReport" }]
     }
   ]
 }
